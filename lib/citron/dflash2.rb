@@ -10,6 +10,7 @@ module Citron
       # Relative round costs seeded from the 7900 XTX Q4 width replay, including
       # drafting. Width five interpolates its neighbors; all widths learn online.
       RELATIVE_COST = [1.0,1.20,1.25,1.31,1.52,1.72,1.75,1.69].freeze
+      MIN_ROUND_SECONDS = 1e-6
       attr_reader :shortened, :lengthened
 
       def initialize
@@ -41,6 +42,8 @@ module Citron
 
       def observe(accepted,seconds)
         n = @selected.size
+        # A zero-length clock sample must not poison future rate estimates.
+        seconds = [seconds,MIN_ROUND_SECONDS].max
         unit = seconds/RELATIVE_COST.fetch(n)
         @unit = @unit ? 0.9*@unit+0.1*unit : unit
         @cost[n] = 0.8*cost(n)+0.2*seconds
