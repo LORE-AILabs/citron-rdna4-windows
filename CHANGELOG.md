@@ -2,6 +2,8 @@
 
 ## 0.1.0-beta.1 — candidate, unpublished
 
+- Freeze [EX05 experimental reference](docs/rx9070/results/2026-12-14-ex05-baseline.md): adaptive hardening, seeded rejection-correction tests, strict history CI correction and 103/103 physical parity executions. Fixed DFlash2 + PF08 remains opt-in. No ordinary behavior or release-scope changes; direct sampled distribution and repeatability deferred.
+
 - Preserve Citron upstream MIT attribution; establish a sanitized independent source snapshot; establish independent RX 9070 release scope.
 - Candidate ordinary 16/32/64K with explicit guarded defaults; research modes require --experimental.
 - API-only server by default, optional UI; explicit remote binding opt-in; configurable model alias, health/status/Prometheus routes.

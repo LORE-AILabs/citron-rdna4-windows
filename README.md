@@ -26,10 +26,13 @@ A lightweight, native Vulkan inference engine for local AI agents and developer 
 | Ordinary, 21,808 input / 4,096 output, 32K | 3,761 | 167 |
 | Ordinary, near 64K context | 3,779 | 164 |
 | Ordinary, near 32K context | 3,776 | 166 |
+| EX05 ordinary control, 22,014 input / 512 output, 64K | 3,867 | 165.79 |
+| EX05 fixed DFlash2 + PF08, same long workload (experimental) | **3,903** | **318.12** |
+| EX05 fixed DFlash2 + PF08, 41 input / 512 output (experimental) | 616.23 | 219.71 |
 | DFlash2 + PF08, live 21K prompt (experimental) | 3,680 | 276 |
 | DFlash2 + PF08, high-acceptance generation segment (experimental) | — | 440 |
 
-Ordinary rows are maintainer-reported Dec 14 physical medians (raw logs retained locally). The 440 tok/s observation is one 1,577-token segment, not a guaranteed sustained rate. Ordinary and speculative rows use different workloads. [See full comparison with Strata on RX 9070 and upstream Citron on RX 7900 XTX](benchmark.md), including conditions, memory and correctness caveats.
+The first three ordinary rows are maintainer-reported Dec 14 physical medians. The EX05 rows are matched single measured smoke trials after one warmup; 64K allocation, 4096 physical batch, uncached inputs and identical greedy rendered-output hashes. EX05 ordinary is an experimental-prefill control, not the supported beta launcher. The 440 tok/s observation is a separate 1,577-token segment, not a guaranteed sustained rate. Other ordinary and speculative rows use different workloads. **EX05 frozen experimental reference:** 103/103 strict physical checks, 57 automated checks passed, zero failed; six inconclusive (sampling distributions and repeatability). Fixed DFlash2 + PF08 remains opt-in. See the [baseline record](docs/rx9070/results/2026-12-14-ex05-baseline.md). [See full comparison with Strata on RX 9070 and upstream Citron on RX 7900 XTX](benchmark.md), including conditions, memory and correctness caveats.
 
 ## Quick start
 

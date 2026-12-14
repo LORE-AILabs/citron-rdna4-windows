@@ -1,5 +1,7 @@
 # PF08 correctness remediation — 2026-12-14
 
+**EX05 freeze update:** 27/27 strict short/ring-boundary executions (41-token cyclic fixture) and 18/18 genuine long-prefix executions (8190, 21000; original 22,014-token sequence), comparing state/KV, all five taps, draft ring/forecast, candidates and full logits. Same-output matched single trial: short prefill 337.69 to 616.23 tok/s (+82.48%); long prefill 3840.94 to 3903.05 (+1.62%); long decode 318.52 to 318.12. Cache/edit/rewind, streaming, cancellation and recovery passed the smoke fixtures; 20/20 PF08 sampled requests valid, distribution equivalence inconclusive. Keep the corrected mode26 opt-in for the [frozen EX05 reference](results/2026-12-14-ex05-baseline.md); no default change or wider-context promotion. Historical evidence follows.
+
 Source baseline 5d5dea7d09063aef60b232d4831fb803d9ac7256. P0: do not promote PF08 until same-checkpoint target and DFlash2 state, full logits, and fixed-prompt greedy output parity pass. No new shaders, precision changes, hidden context changes or allocator/guard changes.
 
 ## Operator evidence

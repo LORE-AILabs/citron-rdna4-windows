@@ -9,6 +9,7 @@ Citron-RDNA4 targets a single RX 9070, 16 GiB, Linux/RADV. Start with the produc
 - [Deployment](../deployment/rx9070/README.md) — guarded profiles, llama-swap and monitoring.
 - [Troubleshooting](TROUBLESHOOTING.md) — common failures and recovery.
 - [Experimental tuning](rx9070/EXPERIMENTAL.md) — DFlash2 and PF08 opt-in.
+- [Frozen EX05 baseline](rx9070/results/2026-12-14-ex05-baseline.md) — matched benchmarks, physical parity, exact reference and remaining exploration.
 
 ## Performance and development
 

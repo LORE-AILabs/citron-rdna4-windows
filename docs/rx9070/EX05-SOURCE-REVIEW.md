@@ -1,6 +1,6 @@
 # EX05 — DFlash2, PF08 and speculative decoding review
 
-Date: 2026-12-14. Target: Linux RADV, RX 9070 gfx1201, Qwen4-35B-A3B GSQ-RCO IQ3_XXS with pinned PLE and Q8 DFlash2 drafter. This document is **experimental-only**. EX05 remains open until the physical acceptance below is complete; it is not an ordinary beta release gate or approval.
+Date: 2026-12-14. Target: Linux RADV, RX 9070 gfx1201, Qwen4-35B-A3B GSQ-RCO IQ3_XXS with pinned PLE and Q8 DFlash2 drafter. This document is **experimental-only**. EX05 is frozen at the maintainer-approved, physically tested reference `ce7f196d5b4deec28ed087a3cabdf45c7720d19e`; [current evidence and deferred work](results/2026-12-14-ex05-baseline.md). This is not an ordinary beta release gate or promotion. 103/103 strict physical cases, 57 passes, zero failures, six inconclusive; fixed DFlash2 + PF08 achieved 3903.05 prefill and 318.12 decode tok/s on the 22,014-input / 512-output smoke. The historical handoff below is preserved for targeted follow-up, not a request to repeat passed cases.
 
 ## Source audit and root-cause disposition
 
@@ -12,14 +12,14 @@ Date: 2026-12-14. Target: Linux RADV, RX 9070 gfx1201, Qwen4-35B-A3B GSQ-RCO IQ3
 | Sampled speculative verification | Drafter uses an untruncated top-16 proposal distribution `q`; target uses its own top-k/top-p/min-p filtered distribution `p`. This is **not** itself incorrect: accepting at `min(1,p(x)/q(x))` and drawing rejected corrections from normalized `max(0,p-q)` preserves the target distribution. Draft's shader emits its candidate IDs in token-ID order, so naïvely applying nucleus filtering directly to those rows would be wrong. | Add seeded distributional correctness test across differing `p` and `q`. Keep existing sampled algorithm unchanged; only consider draft filtering after a proven speed advantage and proper score-ordering. |
 | Draft and target rollback | Accepted-prefix verification, deferred state commit, feature-tap injection and draft-ring rewind have different lifecycles. Existing portable scalar/block controls cover accepted-prefix lengths 0–7 but cannot establish live Vulkan parity. | Retain strict checkpoint, tap, token history, KV, logits and correction validation on the device. |
 
-## Portable evidence expected from this branch
+## Portable evidence at the frozen reference
 
-- `test/dflash_verification_test.rb`: legacy scalar/block replay and seeded 30,000-trial sampled distribution-correction test.
-- `test/dflash_adaptive_test.rb`: controller warmup, zero-proposal, zero-cost, bounded bucket and accepted-prefix accounting.
+- `test/dflash_verification_test.rb`: legacy scalar/block replay and 60,000 seeded host distribution-correction trials; 5 tests / 392 assertions passed.
+- `test/dflash_adaptive_test.rb`: controller warmup, zero-proposal, zero-cost, bounded bucket and accepted-prefix accounting; 4 tests / 38 assertions passed.
 - `test/prefill_policy_test.rb`, `test/prefill_next_test.rb`, `test/committed_prefill_test.rb`: existing PF08 dispatch, state-commit and fallback checks; unchanged.
-- CI `rake release_check` includes static policy tests, native build, SPIR-V compile/validation and all Ruby tests. CI without physical RX 9070 cannot certify any inference speed or GPU shader parity. Record actual CI run and commit SHA on completion.
+- CI `rake release_check` includes static policy tests, native build, SPIR-V compile/validation and all Ruby tests. CI without physical RX 9070 cannot certify any inference speed or GPU shader parity. [Portable and native PR CI passed](https://github.com/tmasabari/citron-rdna4/actions/runs/49325684341) at the frozen reference.
 
-## Local-agent handoff: *targeted tests only*
+## Historical local-agent handoff and remaining targeted follow-up
 
 1. Check out the PR head in a separate worktree, record `git rev-parse HEAD`, submodules, driver, exact target, PLE and draft hashes. Preserve ordinary beta worktree. Stop other GPU servers. Do not download weights, change kernels, publish, merge or alter beta defaults.
 2. Execute `rake policy_test` and `rake test` if CI coverage has changed; otherwise reuse the final green PR CI. Keep `CITRON_HOST_STAGING=1`, `CITRON_VRAM_GUARD_MIB=512`, `CITRON_VRAM_RESERVE_MIB=512`, `CITRON_RDNA4_DELTA_PARITY=1`, `CITRON_DFLASH_VERIFY=block`, `CITRON_PREFILL_MICROBATCH=4096`, `CITRON_PREFILL_CHECKPOINT_TOKENS=32768` and an explicit `--prefill-batch 16384` for documented experimental 4096-physical scheduling. Use the previous known-good wave2/128/64 baseline.

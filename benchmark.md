@@ -15,6 +15,8 @@ Fresh prefill (PP) and emitted decode (TG) are in tokens/s; a dash means no corr
 | Citron-RDNA4 / RX 9070 | Ordinary, corrected, batch 4096 (historical) | 22,014 | 32K | 3,704.3 | 166.00 |
 | **Citron-RDNA4 / RX 9070** | Ordinary, near-limit | 64,794 | 64K | 3,553.0 | 137.01 |
 | **Citron-RDNA4 / RX 9070** | Ordinary, near-limit (experimental) | 127,164 | 128K | 3,670.5 | 141.40 |
+| **Citron-RDNA4 / RX 9070** | EX05 ordinary experimental-prefill control, 512 output | 22,014 | 64K | 3,866.99 | 165.79 |
+| **Citron-RDNA4 / RX 9070** | EX05 fixed DFlash2 + PF08, 512 output (experimental) | 22,014 | 64K | 3,903.05 | 318.12 |
 | **Citron-RDNA4 / RX 9070** | DFlash2 + corrected PF08, live agent (experimental) | 21,195 fresh | 64K | 3,680.19 | 275.70 |
 | Strata HIP / RX 9070 | INT8 KV + MTP, batch 3, live agent | 21,198 | 128K | 4,653.5 | 107.2 (41 output) |
 | Strata HIP / RX 9070 | INT8 KV + MTP, single-slot prefill | 21,198 | 128K | 4,928.5 | — |
@@ -63,6 +65,19 @@ Same 22,014-token synthetic prompt, 32K allocation, greedy seed 42, 4096 output 
 | 4096 | 3,704.3 | 166.002 | 521 |
 
 4096 improved prefill by 11.92% against 1024, but output differed; do not claim decode equivalence. PF08's separate fixed-width HTTP fixture (three measured runs, 256 emitted, equal rendered-text hash and 43.90% acceptance) improved short-tail prefill 173.06 to 335.73 tok/s (+93.99%); decode 282.71 to 281.22 tok/s. This is a short-tail workload, not a doubling of long-prompt PP.
+
+### EX05 frozen experimental baseline — 2026-12-14
+
+| Configuration | PP (41 input) | TG (41 input) | PP (22,014 input) | TG (22,014 input) | Peak VRAM MiB |
+|---|---:|---:|---:|---:|---:|
+| Ordinary control | 451.47 | 170.05 | 3,866.99 | 165.79 | 14,800.45 |
+| Fixed DFlash2 | 337.69 | 213.13 | 3,840.94 | 318.52 | 15,367.77 |
+| Adaptive DFlash2 | 416.28 | 211.78 | 3,849.50 | 312.27 | 15,366.55 |
+| Fixed DFlash2 + PF08 | 616.23 | 219.71 | 3,903.05 | 318.12 | 15,368.81 |
+
+One measured trial after one warmup per workload/configuration; all eight measured runs emitted 512 tokens, finished at the token limit, used zero cached tokens and matched the ordinary rendered-output hash within each fixture. 64K allocation; logical16384/physical4096; pinned model, PLE and Q8 drafter; width8/confidence0.35, wave2/128/64, corrected DeltaNet block verification. Ordinary is the matched experimental-prefill control, not the beta default. Peak VRAM is board-wide sampled at 100 ms; PF08 minimum observed free VRAM 935.19 MiB.
+
+PF08 fixed vs ordinary: 1.92x long decode. PF08 vs fixed without PF08: +82.48% short prefill, +1.62% long prefill; long decode effectively unchanged in this trial. Adaptive increases acceptance (62.62% to 67.12% long) but not speed; retain fixed window. 103/103 strict physical cases; 57 automated passes, zero failures, six inconclusive. No repeatability, universal quality, or direct sampled token-distribution equivalence claim. See [the exact baseline, settings and deferred tests](docs/rx9070/results/2026-12-14-ex05-baseline.md).
 
 ## 5. Sources and test conditions
 

@@ -1,5 +1,7 @@
 # Aggressive RX 9070 prefill optimization (PF01–PF05)
 
+**Frozen EX05 reference (2026-12-14):** 22,014-input matched single measured prefill: ordinary experimental control 3866.99, fixed DFlash2 3840.94, adaptive 3849.50 and fixed + PF08 3903.05 tok/s. Same 512-output hashes; logical16384/physical4096, checkpoint32768, 64K allocation. These do not establish native16384 physical support or a replicated speed gain. See [current baseline](results/2026-12-14-ex05-baseline.md) before using historical experiments below.
+
 Starting validated correction e577e1bab73f6e074c5b19dc3fdbb175a0ae42a7. Operator: 29/29 strict verifier cases at 16K/batch32 and 32K/batch4096 on short.prompt; 328.71 decode t/s on 326 input/579 output server request (117 rounds, 464/719 accepted). Hermes 64K capacity, 20661 input tokens, 3073.67 prefill t/s. Upstream RX 7900 XTX at 96819db reports 4556.2 ordinary/4558.2 DFlash2 prefill on a 65024-token English fixture at 256K; different hardware and workload. Historical RX 9070 ordinary profile for 20480 tokens: backbone 962.207 ms, routed 881.881, DeltaNet 689.099, hyperconnection 535.823. Do not assume all difference is RDNA4 regression.
 
 ## Implemented

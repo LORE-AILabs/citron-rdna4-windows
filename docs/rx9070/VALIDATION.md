@@ -1,5 +1,7 @@
 # RX 9070 validation and reproduction
 
+EX05 has a separate [frozen experimental reference](results/2026-12-14-ex05-baseline.md) with 103/103 strict physical cases and matched greedy output. Reuse that evidence for unchanged code; repeat affected parity and regression checks on changes. Five measured trials and direct sampled device-distribution characterization remain follow-up research. Do not rerun ordinary beta acceptance merely for documentation changes.
+
 Current beta scope: ordinary 16K/32K/64K, 32/4096/4096 physical batches, exact [tested model](MODEL-SETUP.md). Historical research gates for 128K/256K DFlash2 remain open and deferred; they are not required modes in the focused beta.
 
 ## 1. Verify build and source

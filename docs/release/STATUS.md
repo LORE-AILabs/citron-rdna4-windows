@@ -1,5 +1,7 @@
 # Beta release status — 2026-12-14
 
+**EX05 only:** the successful experimental source `ce7f196d5b4deec28ed087a3cabdf45c7720d19e` was frozen and merged in PR #1. See [physical baseline](../rx9070/results/2026-12-14-ex05-baseline.md), including matched single-run rates, 103/103 strict executions and six inconclusive follow-ups. No ordinary beta gate is closed by this experimental result; ordinary defaults and publication status are unchanged.
+
 **BLOCKED — 0.1.0-beta.1 candidate; no publication.**
 
 Reviewed source: 81dd3bd73f3f4edd7136d38533dc762c710d8f3c; [portable and native CI passed](https://github.com/tmasabari/citron-rdna4/actions/runs/49289371172). The new release-closure tooling changes deployment and diagnostics only. Physical results below were reported by the maintainer on the same inference implementation; exact runtime source/model hashes were not captured in the later supplied excerpts. Do not represent them as a complete immutable-candidate run.

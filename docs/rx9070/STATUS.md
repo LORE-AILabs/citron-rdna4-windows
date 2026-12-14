@@ -1,5 +1,7 @@
 # Historical RX 9070 engineering ledger — 2026-12-13/14
 
+**Latest EX05 disposition — 2026-12-14:** maintainer-approved experimental freeze at `ce7f196d5b4deec28ed087a3cabdf45c7720d19e`; PR #1 merged without creating a new metadata-bearing commit. Portable/native CI passed, 103/103 strict physical parity executions, 57 automated passes, zero failures, six inconclusive. Fixed DFlash2 + PF08 3903.05/318.12 long and 616.23/219.71 short prefill/decode tok/s (single measured trials). See [frozen baseline and deferred work](results/2026-12-14-ex05-baseline.md). No ordinary beta scope or publication change. Prior ledger remains historical.
+
 > The focused independent beta contract now lives in [docs/release/BETA.md](../release/BETA.md). 128K/256K speculative requirements below remain open but are deferred from beta. Evidence is unchanged.
 
 Reviewed local execution commit: 96bcbb5 (historical internal revision). This is historical technical evidence; current release gates are in docs/release/STATUS.md. Historical and current results must not be conflated.
