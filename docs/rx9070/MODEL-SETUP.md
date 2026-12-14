@@ -1,5 +1,7 @@
 # Tested model setup
 
+The [validated candidate](results/2026-12-14-dflash2-candidate.md) reuses these exact three pinned weights. Verify the adjacent PLE and drafter hashes before using the [recommended launcher](DFLASH2-PARAMETERS.md); no new model download or quantization is required if they already match.
+
 The RX 9070 evidence uses **Qwen4-35B-A3B GSQ-RCO IQ3_XXS** and a specific compatible IQ4_NL per-layer embedding (PLE) shard. Weight files are not shipped or automatically downloaded. Obtain files under their own licenses. The original upstream recipe uses the larger Q8_0 n-gram table; this project tested the IQ4_NL table below. Other compatible tables need separate validation.
 
 | File | Source |

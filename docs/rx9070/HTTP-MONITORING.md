@@ -1,5 +1,7 @@
 # Citron HTTP monitoring and alias
 
+The [validated candidate](results/2026-12-14-dflash2-candidate.md) passed ordinary/PF08 core HTTP smoke and matched 512-token HTTP benchmarks; 566.73 tok/s synthetic decode at 100% acceptance. Sustained HTTP and extended candidate lifecycle are deferred. The direct sustained result is not an HTTP throughput measurement.
+
 The operator's server log contained repeated 404s for /api/health, /api/status and /metrics. These were missing routes, not inference failures. This Ruby-only change preserves existing inference and tuning. No additional dependency, GPU allocation or filesystem polling for monitoring.
 
 ## Routes (GET or HEAD)

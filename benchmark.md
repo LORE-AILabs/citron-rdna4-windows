@@ -1,6 +1,6 @@
 # Benchmarks: RX 9070 vs Strata vs original Citron
 
-This page compares **historical physical measurements**, not predictions. Citron-RDNA4 and Strata ran on the same RX 9070 16 GiB test board; upstream Citron results were published on RX 7900 XTX 24 GiB. All target the Qwen4-35B-A3B family and IQ3_XXS weights, but PLE files, KV quantization, prompt text, context allocations, sampling and speculation differ. This is a practical comparison, **not a matched three-engine speedup claim**.
+This page compares **recorded physical measurements**, not predictions. Citron-RDNA4 and Strata ran on the same RX 9070 16 GiB test board; upstream Citron results were published on RX 7900 XTX 24 GiB. All target the Qwen4-35B-A3B family and IQ3_XXS weights, but PLE files, KV quantization, prompt text, context allocations, sampling and speculation differ. This is a practical comparison, **not a matched three-engine speedup claim**.
 
 ## 1. Comparison at a glance
 
@@ -18,6 +18,12 @@ Fresh prefill (PP) and emitted decode (TG) are in tokens/s; a dash means no corr
 | **Citron-RDNA4 / RX 9070** | EX05 ordinary experimental-prefill control, 512 output | 22,014 | 64K | 3,866.99 | 165.79 |
 | **Citron-RDNA4 / RX 9070** | EX05 fixed DFlash2 + PF08, 512 output (experimental) | 22,014 | 64K | 3,903.05 | 318.12 |
 | **Citron-RDNA4 / RX 9070** | DFlash2 + corrected PF08, live agent (experimental) | 21,195 fresh | 64K | 3,680.19 | 275.70 |
+| **Citron-RDNA4 / RX 9070** | Candidate PF08, original long / 512 output | 22,014 | 64K | 3,900.78 | 318.16 |
+| **Citron-RDNA4 / RX 9070** | Candidate PF08, original long / 624 output | 22,014 | 64K | 3,881.09 | 321.83 |
+| **Citron-RDNA4 / RX 9070** | Candidate matched ordinary, synthetic / 4096 output | 326 | 64K | 1,404.32 | 168.17 |
+| **Citron-RDNA4 / RX 9070** | Candidate PF08, synthetic / 4096 output | 326 | 64K | 1,392.33 | 535.75 |
+| **Citron-RDNA4 / RX 9070** | Candidate PF08, synthetic HTTP / 512 output | 326 | 64K | 1,377.41 | 566.73 |
+| **Citron-RDNA4 / RX 9070** | Candidate PF08, synthetic / 256 output | 326 | 16K | 1,345.89 | 573.72 |
 | Strata HIP / RX 9070 | INT8 KV + MTP, batch 3, live agent | 21,198 | 128K | 4,653.5 | 107.2 (41 output) |
 | Strata HIP / RX 9070 | INT8 KV + MTP, single-slot prefill | 21,198 | 128K | 4,928.5 | — |
 | Strata HIP / RX 9070 | Q4_0 KV + MTP, patched configuration | 22,325 fresh | 128K | 4,081.3 | 197.3 (6,441 output) |
@@ -78,6 +84,32 @@ Same 22,014-token synthetic prompt, 32K allocation, greedy seed 42, 4096 output 
 One measured trial after one warmup per workload/configuration; all eight measured runs emitted 512 tokens, finished at the token limit, used zero cached tokens and matched the ordinary rendered-output hash within each fixture. 64K allocation; logical16384/physical4096; pinned model, PLE and Q8 drafter; width8/confidence0.35, wave2/128/64, corrected DeltaNet block verification. Ordinary is the matched experimental-prefill control, not the beta default. Peak VRAM is board-wide sampled at 100 ms; PF08 minimum observed free VRAM 935.19 MiB.
 
 PF08 fixed vs ordinary: 1.92x long decode. PF08 vs fixed without PF08: +82.48% short prefill, +1.62% long prefill; long decode effectively unchanged in this trial. Adaptive increases acceptance (62.62% to 67.12% long) but not speed; retain fixed window. 103/103 strict physical cases; 57 automated passes, zero failures, six inconclusive. No repeatability, universal quality, or direct sampled token-distribution equivalence claim. See [the exact baseline, settings and deferred tests](docs/rx9070/results/2026-12-14-ex05-baseline.md).
+
+### Validated DFlash2 + PF08 candidate — 2026-12-14
+
+Matched direct sustained probe at 64K. All rates tokens/s; one measured trial after warmup, exact emitted IDs, zero cached tokens.
+
+| Mode | PP: 22,014 input / 624 output | TG: 22,014 / 624 | PP: 326 input / 4,096 output | TG: 326 / 4,096 |
+|---|---:|---:|---:|---:|
+| Ordinary matched control | 3869.70 | 166.10 | 1404.32 | 168.17 |
+| Fixed DFlash2 | 3824.58 | 322.09 | 1417.00 | 537.15 |
+| Fixed DFlash2 + PF08 | 3881.09 | 321.83 | 1392.33 | 535.75 |
+
+| Context | Input | Actual output | Ordinary PP / TG | Fixed DFlash2 PP / TG | PF08 PP / TG | PF08 acceptance |
+|---:|---:|---:|---:|---:|---:|---:|
+| 16K | 168 | 256 | 1105.91 / 170.63 | 889.23 / 552.52 | 904.07 / 559.21 | 100% |
+| 16K | 326 | 256 | 1422.38 / 170.50 | 1376.06 / 571.42 | 1345.89 / 573.72 | 100% |
+| 32K | 22,014 | 256 | 3871.26 / 165.03 | 3843.50 / 268.91 | 3900.39 / 268.44 | 52.25% |
+| 32K | 326 | 256 | 1376.80 / 170.30 | 1385.40 / 572.46 | 1404.26 / 570.89 | 100% |
+| 64K | 22,014 | 512 | 3884.96 / 166.16 | 3853.52 / 319.47 | 3900.78 / 318.16 | 62.62% |
+| 64K | 326 | 512 | 1472.53 / 170.56 | 1401.84 / 565.32 | 1098.59 / 565.15 | 100% |
+
+| 64K HTTP fixture | Actual output | Ordinary PP / TG | PF08 PP / TG | PF08 acceptance |
+|---|---:|---:|---:|---:|
+| 22,014 input, original long | 512 | 3845.25 / 165.85 | 3895.48 / 318.01 | 62.62% |
+| 326 input, synthetic | 512 | 1455.65 / 170.10 | 1377.41 / 566.73 | 100% |
+
+The candidate has demonstrated 535.75 tok/s over 4096 tokens (99.17% acceptance, 3.19x the matched ordinary 168.17), with 566.73 tok/s HTTP smoke and 573.72 tok/s short direct smoke. The 22,014-token fixture naturally stopped at 624 in the longer run. 32K and 64K smoke use different output lengths, not a matched context-scaling test. Prior 103 strict cases, 48 direct and 8 HTTP trials including references/warmups, and both core API smokes passed; minimum PF08 sampled free VRAM 936.42 MiB at 64K. Five-run repeatability and sustained HTTP are not established. The 256 conditional sampled draws had single-category target distributions and are inconclusive. [Complete evidence and limitations](docs/rx9070/results/2026-12-14-dflash2-candidate.md).
 
 ## 5. Sources and test conditions
 

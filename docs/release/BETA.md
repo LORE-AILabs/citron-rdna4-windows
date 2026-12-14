@@ -1,5 +1,7 @@
 # Focused beta 0.1.0-beta.1
 
+Separate [validated DFlash2 + PF08 candidate](../rx9070/results/2026-12-14-dflash2-candidate.md) is available by explicit opt-in; it does not change the supported ordinary contract or mandatory gates.
+
 Focused independent candidate. Release scope: ordinary text inference 16/32/64K, single RX 9070/Linux RADV, single active request, GSQ-RCO IQ3_XXS + validated PLE. DFlash2, PF08 and 128K/256K are explicit experiments, not supported. Other models/GPUs, loop adapter, LangFix, native16K batch, active KV streaming and multi-tenant operation excluded. Do not claim experimental speed as supported throughput.
 
 ## Model and environment

@@ -1,5 +1,7 @@
 # EX05 — DFlash2, PF08 and speculative decoding review
 
+Follow-up milestone: [validated DFlash2 + PF08 candidate](results/2026-12-14-dflash2-candidate.md), 535.75 tok/s over 4096 synthetic output tokens with exact IDs. The original EX05 source review is retained; full support and statistical gates remain deferred.
+
 Date: 2026-12-14. Target: Linux RADV, RX 9070 gfx1201, Qwen4-35B-A3B GSQ-RCO IQ3_XXS with pinned PLE and Q8 DFlash2 drafter. This document is **experimental-only**. EX05 is frozen at the maintainer-approved, physically tested reference `ce7f196d5b4deec28ed087a3cabdf45c7720d19e`; [current evidence and deferred work](results/2026-12-14-ex05-baseline.md). This is not an ordinary beta release gate or promotion. 103/103 strict physical cases, 57 passes, zero failures, six inconclusive; fixed DFlash2 + PF08 achieved 3903.05 prefill and 318.12 decode tok/s on the 22,014-input / 512-output smoke. The historical handoff below is preserved for targeted follow-up, not a request to repeat passed cases.
 
 ## Source audit and root-cause disposition

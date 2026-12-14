@@ -42,7 +42,7 @@ The fresh clone failed because Tuning defaults to the process ENV: an inherited 
 | EX02 | Recovery of unavailable historical raw fixtures beyond reasonable local search | Evidence becomes available or necessary to resolve critical divergence |
 | EX03 | Large model-quality benchmarks (coding, reasoning, multilingual), perplexity/KL distribution studies | Post-beta quality/performance characterization |
 | EX04 | Exhaustive batch-size, position and full-context logit sweeps | Expanded support scope or reproduced batch defect |
-| EX05 | [Frozen experimental baseline](../rx9070/results/2026-12-14-ex05-baseline.md): strict parity and greedy smoke passed; fixed DFlash2 + PF08 preferred | Reopen for replicated performance, direct sampled device distribution, target-verifier optimization or explicit experimental promotion review |
+| EX05 | [Frozen experimental baseline](../rx9070/results/2026-12-14-ex05-baseline.md) and [validated DFlash2 + PF08 performance/deployment candidate](../rx9070/results/2026-12-14-dflash2-candidate.md); 535.75 tok/s matched sustained synthetic probe | Full support remains separate: repeated/sustained HTTP, nondegenerate sampled equivalence, near-capacity and lifecycle checks. No ordinary scope change |
 | EX06 | 128K/256K context, active KV streaming, native large physical batches | New feature scope and independent memory/correctness gates |
 | EX07 | Matched Strata comparison and cross-GPU certification | Comparable models and target hardware available |
 | EX08 | 16K prefill and further RDNA4 kernel optimization | After stable beta; controlled regression baseline |

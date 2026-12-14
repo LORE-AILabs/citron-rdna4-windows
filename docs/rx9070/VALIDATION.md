@@ -1,5 +1,7 @@
 # RX 9070 validation and reproduction
 
+**Current candidate milestone:** Validated fixed-width DFlash2 + PF08 candidate: 535.75 tok/s over 4096 emitted synthetic tokens (99.17% acceptance), 318.16 tok/s on a 22,014-input/512-output agent fixture, and exact greedy token-ID parity. Single measured trials after warmup; workload-specific, not production certification. Five-repeat performance statistics, sustained HTTP, nondegenerate sampled token distributions, near-capacity fits, extended draft lifecycle/soak and live llama-swap switching remain deferred, not passed. Adaptive optimization, new kernels, native large batches and 128K/256K are separate research. Ordinary beta defaults, guards and publication gates are unchanged. [Evidence](results/2026-12-14-dflash2-candidate.md) and [future full qualification procedure](DFLASH2-SUPPORT-CANDIDATE.md).
+
 EX05 has a separate [frozen experimental reference](results/2026-12-14-ex05-baseline.md) with 103/103 strict physical cases and matched greedy output. Reuse that evidence for unchanged code; repeat affected parity and regression checks on changes. Five measured trials and direct sampled device-distribution characterization remain follow-up research. Do not rerun ordinary beta acceptance merely for documentation changes.
 
 Current beta scope: ordinary 16K/32K/64K, 32/4096/4096 physical batches, exact [tested model](MODEL-SETUP.md). Historical research gates for 128K/256K DFlash2 remain open and deferred; they are not required modes in the focused beta.

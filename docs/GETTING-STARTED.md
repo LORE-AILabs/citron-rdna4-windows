@@ -32,6 +32,16 @@ Ordinary profiles: 16384/32, 32768/4096, 65536/4096 (total context/physical batc
 deployment/rx9070/serve-ordinary.sh 32768 4096
 ```
 
+For the validated opt-in speculative performance candidate (stop ordinary server first):
+
+```sh
+# Verify all three pinned weight hashes first (see model setup).
+export CITRON_MODEL="$MODEL" CITRON_DRAFT="$DRAFT"
+ruby deployment/rx9070/serve-dflash2-candidate.rb --context 65536 --port 8083
+```
+
+See [recommended parameters](rx9070/DFLASH2-PARAMETERS.md). Candidate context allocation and core smoke passed 16K/32K/64K; full certification is deferred. The launcher fixes the measured profile and uses greedy, reasoning-off defaults; agent requests can specify their own reasoning/sampling settings.
+
 For optional UI, stop the first server, prepare the assets (may fetch UI assets), then:
 
 ```sh

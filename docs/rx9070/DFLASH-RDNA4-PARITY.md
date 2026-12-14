@@ -1,5 +1,7 @@
 # P0 DFlash2 RDNA4 verification remediation candidate
 
+**Later candidate evidence:** the unchanged corrected block path passed exact emitted-ID comparisons across the tested ordinary/fixed/PF08 fixtures and 535.75 tok/s over 4096 synthetic tokens with PF08 (99.17% acceptance). [Current evidence](results/2026-12-14-dflash2-candidate.md). Historical findings below remain historical; independent CPU equivalence and full sampled parity are not established.
+
 **EX05 freeze update (2026-12-14):** 29/29 strict accepted-prefix executions on the 41-token prompt at batch32/16K and 29/29 on the genuine 22,014-token prompt at batch4096/64K. All four end-to-end greedy configurations matched the ordinary rendered-output hashes for 512 emitted tokens. Fixed long decode 318.52 tok/s; adaptive 312.27 despite 67.12% versus 62.62% acceptance. Fixed is preferred for the [frozen experimental reference](results/2026-12-14-ex05-baseline.md). Direct sampled device-distribution equivalence, repeated speed measurements and first divergent historical operation remain open. Historical work below predates this update.
 
 Starting revision 4789da8e1f2b219f02c57feec3db35239a52c6be. Prior failure: wrong block logits at width 2, keep 1, reproduced at 947a2c8. See LOCAL-EXECUTION-REVIEW.md. Upstream XTX reported parity; RDNA4-specific root cause is not proven. Do not claim this patch closes R01–R03 before hardware verification.

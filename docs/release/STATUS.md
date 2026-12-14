@@ -1,5 +1,7 @@
 # Beta release status — 2026-12-14
 
+**DFlash2 candidate milestone:** Validated fixed-width DFlash2 + PF08 candidate: 535.75 tok/s over 4096 emitted synthetic tokens (99.17% acceptance), 318.16 tok/s on a 22,014-input/512-output agent fixture, and exact greedy token-ID parity. Single measured trials after warmup; workload-specific, not production certification. Five-repeat performance statistics, sustained HTTP, nondegenerate sampled token distributions, near-capacity fits, extended draft lifecycle/soak and live llama-swap switching remain deferred, not passed. Adaptive optimization, new kernels, native large batches and 128K/256K are separate research. Ordinary beta defaults, guards and publication gates are unchanged. [Evidence](../rx9070/results/2026-12-14-dflash2-candidate.md).
+
 **EX05 only:** the successful experimental source `ce7f196d5b4deec28ed087a3cabdf45c7720d19e` was frozen and merged in PR #1. See [physical baseline](../rx9070/results/2026-12-14-ex05-baseline.md), including matched single-run rates, 103/103 strict executions and six inconclusive follow-ups. No ordinary beta gate is closed by this experimental result; ordinary defaults and publication status are unchanged.
 
 **BLOCKED — 0.1.0-beta.1 candidate; no publication.**

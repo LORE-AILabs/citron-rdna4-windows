@@ -1,5 +1,7 @@
 # Benchmark comparison methodology
 
+The [latest matched Citron candidate results](results/2026-12-14-dflash2-candidate.md) include 535.75 tok/s synthetic sustained and 318.16 tok/s long-fixture decode. They do not establish matched cross-engine speedups; retain this comparison protocol.
+
 ## Historical Strata reference on RX 9070
 
 Anonymized maintainer-reported measurements from Dec 8–12, 2026. These are physical observations on the same RX 9070 class and test board as Citron, not a new controlled comparison. Raw logs and local identities are not included. Strata uses HIP, a prepared target/PLE representation, and native MTP; Citron uses Vulkan GGUF and DFlash2. Both are Qwen4-35B-A3B GSQ-RCO IQ3_XXS-family configurations, not guaranteed byte-identical effective weights.

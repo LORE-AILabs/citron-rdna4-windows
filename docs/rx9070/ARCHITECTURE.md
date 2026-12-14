@@ -1,5 +1,7 @@
 # Architecture: RX 9070 / gfx1201
 
+The [validated candidate profile](DFLASH2-PARAMETERS.md) freezes the existing verified graph/commit paths. No architecture or memory allocator change; full support remains deferred. [Physical evidence](results/2026-12-14-dflash2-candidate.md).
+
 Citron-RDNA4 extends the original compact Citron architecture rather than introducing another inference framework.
 
 ```mermaid

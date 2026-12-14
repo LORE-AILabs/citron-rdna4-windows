@@ -18,6 +18,8 @@ Start with the ordinary 16K or 32K profile on a clean environment and one GPU en
 | Slow first request or unstable throughput | Separate model load, cold mapped PLE reads, fresh prefill, cached input and decode. Use repeated fixed prompts; check actual output lengths and memory. |
 | Greedy output differs across batches | Known numerical investigation remains open. Preserve both outputs and exact prompt/seed/hash; do not weaken verifier checks. |
 
+For the [DFlash2 + PF08 candidate](rx9070/DFLASH2-PARAMETERS.md), use the dedicated launcher rather than setting ambient tuning flags. A 440+ tok/s result is workload-specific: low draft acceptance reduces throughput and is not itself a correctness defect. `REVIEW_REQUIRED` / exit 2 from acceptance diagnostics means remaining evidence is not certified; distinguish it from `BLOCKED` / exit 1. If capacity, parity or guard fails, retain the exact report and return to the ordinary profile; do not disable safeguards.
+
 ```sh
 bin/citron --version
 vulkaninfo --summary

@@ -11,6 +11,9 @@ Citron-RDNA4 targets a single RX 9070, 16 GiB, Linux/RADV. Start with the produc
 - [Experimental tuning](rx9070/EXPERIMENTAL.md) — DFlash2 and PF08 opt-in.
 - [Frozen EX05 baseline](rx9070/results/2026-12-14-ex05-baseline.md) — matched benchmarks, physical parity, exact reference and remaining exploration.
 
+- [Validated DFlash2 + PF08 candidate](rx9070/results/2026-12-14-dflash2-candidate.md) — sustained 535.75 tok/s synthetic and matched smoke.
+- [Recommended DFlash2 parameters](rx9070/DFLASH2-PARAMETERS.md) — guarded default setup and runtime settings.
+
 ## Performance and development
 
 - [Benchmarks](../benchmark.md) — three-engine comparison.

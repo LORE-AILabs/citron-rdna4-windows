@@ -1,5 +1,7 @@
 # RX 9070 PF06–PF08 implementation and validation (2026-12-14)
 
+**Final candidate decision:** retain wave2/128/64, default operands/grid and corrected PF08; 3900.78 PP / 318.16 TG on the long smoke and 535.75 TG on the sustained synthetic fixture. No new kernel changes. [Current evidence](results/2026-12-14-dflash2-candidate.md) and [parameters](DFLASH2-PARAMETERS.md).
+
 **Frozen EX05 reference:** retain wave2/128/64, default operands/grid, physical4096, logical16384 and corrected PF08 mode26 with fixed width8. PF08 strict short/long parity 45/45; long smoke prefill 3903.05 and decode 318.12 tok/s, short prefill 616.23 and decode 219.71. PF06/PF07 remain unpromoted. See [current measured evidence](results/2026-12-14-ex05-baseline.md); the older experimental schedules and rejected results below are historical.
 
 Baseline source c891178dc76957b31270edd61ff743a2cd0276f2, prior corrected DFlash2 e577e1b. This is an opt-in implementation round, not a production promotion. Mandatory correct 128K/256K DFlash2 and active KV streaming if needed remain open. No allocator redesign, new quantization or model downloads.
