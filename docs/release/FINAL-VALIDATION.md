@@ -1,3 +1,5 @@
+> Historical local execution report, preserved for evidence. Independent review of 9c7e72a found that R3/R4/R5 are not fully closed; current state is in [STATUS.md](STATUS.md) and [REMEDIATION.md](REMEDIATION.md). The old soak validator had a runtime import error; the reported physical soak must not be equated to a passing current acceptance driver. Current reviewed-SHA CI passed; publication remains blocked. The regenerated fixture does not establish historical numerical improvement.
+
 # Citron-RDNA4 — final validation (0.1.0-beta.1)
 
 Status: **BLOCKED for publication pending R2 closure** (see Remaining activities).
@@ -119,5 +121,5 @@ Publication commands (only after R0–R5 pass and maintainer approval):
 ```sh
 git tag -a v0.1.0-beta.1 -m "Citron-RDNA4 0.1.0-beta.1"
 git push origin main --follow-tags
-gh release create v0.1.0-beta.1 --title "Citron-RDNA4 0.1.0-beta.1" --notes-file docs/release/RELEASE-NOTES.md
+gh release create v0.1.0-beta.1 --prerelease --title "Citron-RDNA4 0.1.0-beta.1" --notes-file docs/release/RELEASE-NOTES.md
 ```

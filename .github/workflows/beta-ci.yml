@@ -23,7 +23,15 @@ jobs:
           bash -n deployment/rx9070/serve-ordinary.sh
           bash -n diagnostics/beta-acceptance.sh
           ruby -c diagnostics/beta-api-smoke.rb
-          ruby -c diagnostics/beta-soak.rb
+          ruby -cw diagnostics/beta-soak.rb
+          ruby -cw diagnostics/soak-validation.rb
+          ruby -cw diagnostics/make-fixed-23-tokens.rb
+          ruby -cw diagnostics/check-push-privacy.rb
+          ruby -cw diagnostics/rx9070-matrix.rb
+          ruby -cw bin/citron-bench
+          ruby -cw diagnostics/check-ordinary-batch.rb
+          bash -n diagnostics/beta-guard-recovery.sh
+          bash -n .githooks/pre-push
   native:
     runs-on: ubuntu-24.04
     container: ubuntu:26.04

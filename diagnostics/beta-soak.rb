@@ -4,6 +4,7 @@ require 'net/http'
 require 'json'
 require 'uri'
 require 'time'
+require_relative 'soak-validation'
 base=URI(ARGV.fetch(0))
 pid=Integer(ARGV.fetch(1))
 drm=ARGV.fetch(2)
@@ -30,9 +31,17 @@ def memory(pid,drm)
   {rss_kib:rss.to_i, vram_bytes:Integer(File.read("#{drm}/device/mem_info_vram_used")),
     gtt_bytes:Integer(File.read("#{drm}/device/mem_info_gtt_used"))}
 end
+def metrics(base)
+  response=client(base).get('/metrics')
+  abort "metrics HTTP #{response.code}" unless response.code=='200'
+  CitronSoak.counters(response.body)
+end
 name=json_get(base,'/v1/models').fetch('data').first.fetch('id')
 payload={model:name,reasoning_effort:'off',temperature:0,seed:42,max_tokens:64,
          presence_penalty:0,repetition_penalty:1}
+initial=json_get(base,'/api/status')
+abort 'server must be idle and warmed before soak' unless initial['graph_ready']==true && initial['busy']==false && initial['queued_requests']==0
+puts JSON.generate(event:'metrics_before',counters:metrics(base))
 class IntentionalDisconnect < StandardError; end
 request=Net::HTTP::Post.new('/v1/chat/completions',{'Content-Type'=>'application/json'})
 request.body=JSON.generate(payload.merge(messages:[{role:'user',content:'Write a long numbered list of 1000 distinct synthetic identifiers.'}],max_tokens:4096,stream:true))
@@ -66,4 +75,5 @@ loop do
   break if count>=50 && elapsed>=1800
 end
 puts JSON.generate(event:'soak_requests_passed',requests:count,elapsed_seconds:Process.clock_gettime(Process::CLOCK_MONOTONIC)-started)
-# Operator must inspect memory trend and cancellation accounting, not just process exit.
+puts JSON.generate(event:'metrics_after',counters:metrics(base),status:json_get(base,'/api/status'))
+# The acceptance driver validates counters, sample coverage and memory trend.

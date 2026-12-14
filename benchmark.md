@@ -8,7 +8,11 @@ Fresh prefill (PP) and emitted decode (TG) are in tokens/s; a dash means no corr
 
 | Engine / GPU | Mode / workload | Input tokens | Context | PP | TG |
 |---|---|---:|---:|---:|---:|
-| **Citron-RDNA4 / RX 9070** | Ordinary, corrected, batch 4096 | 22,014 | 32K | 3,704.3 | 166.00 |
+| **Citron-RDNA4 / RX 9070** | Ordinary, 4096 actual output (latest) | 21,808 | 32K | 3,761.1 | 167.154 |
+| **Citron-RDNA4 / RX 9070** | Ordinary, near-limit (latest) | 32,480 | 32K | 3,776.2 | 165.606 |
+| **Citron-RDNA4 / RX 9070** | Ordinary, near-limit (latest) | 64,960 | 64K | 3,779.0 | 164.348 |
+| **Citron-RDNA4 / RX 9070** | Ordinary, batch 32 (latest) | 16,008 | 16K | 920.0 | 167.322 |
+| Citron-RDNA4 / RX 9070 | Ordinary, corrected, batch 4096 (historical) | 22,014 | 32K | 3,704.3 | 166.00 |
 | **Citron-RDNA4 / RX 9070** | Ordinary, near-limit | 64,794 | 64K | 3,553.0 | 137.01 |
 | **Citron-RDNA4 / RX 9070** | Ordinary, near-limit (experimental) | 127,164 | 128K | 3,670.5 | 141.40 |
 | **Citron-RDNA4 / RX 9070** | DFlash2 + corrected PF08, live agent (experimental) | 21,195 fresh | 64K | 3,680.19 | 275.70 |
@@ -18,7 +22,7 @@ Fresh prefill (PP) and emitted decode (TG) are in tokens/s; a dash means no corr
 | Upstream Citron / RX 7900 XTX | Ordinary, English / Python | 65,024 | 256K | 4,556.2 / 4,554.2 | 180.27 / 176.85 |
 | Upstream Citron / RX 7900 XTX | Adaptive DFlash2, English / Python | 65,024 | 256K | 4,558.2 / 4,542.9 | 234.54 / 303.25 |
 
-The corrected Citron 22K row is a three-run median with 521 tokens emitted per run, not 4096; the 64K and 128K rows are single near-capacity probes with 256 tokens each. The experimental 21K row emitted 40 tokens. Upstream ordinary rows are medians of four runs; DFlash2 rows are single runs, each generating 256 tokens.
+The four latest ordinary rows are reported medians of three runs (one warmup) from the unchanged engine, 256 emitted for near-limit rows and 4096 for the 21,808-token row; see [local validation report](docs/release/FINAL-VALIDATION.md). Raw logs are not public. The historical corrected Citron 22K row is a three-run median with 521 tokens emitted per run, not 4096; the historical 64K and 128K rows are single near-capacity probes with 256 tokens each. The experimental 21K row emitted 40 tokens. Upstream ordinary rows are medians of four runs; DFlash2 rows are single runs, each generating 256 tokens.
 
 **Interpretation:** Strata leads the observed 21–22K prefill measurements. Citron-RDNA4 demonstrates competitive ordinary decode and promising high-acceptance speculative generation on the smaller-memory GPU. The newer Strata Q4_0 baseline is substantially faster than its earlier INT8 decode baseline. Do not claim Citron is universally faster than Strata or the XTX implementation.
 
@@ -62,7 +66,7 @@ Same 22,014-token synthetic prompt, 32K allocation, greedy seed 42, 4096 output 
 
 ## 5. Sources and test conditions
 
-- Citron-RDNA4: [physical measurement report](docs/rx9070/results/2026-12-13-local.md), [compact logs and rows](docs/rx9070/results/2026-12-13-logs/), [Dec 14 engineering ledger](docs/rx9070/STATUS.md), [PF08 parity](docs/rx9070/PF08-CORRECTNESS.md). Ubuntu 26.04, Mesa RADV 26.2.4, Vulkan 1.4.354; [exact tested GGUF pair](docs/rx9070/MODEL-SETUP.md). Physical runs predate the sanitized public snapshot.
+- Citron-RDNA4: [physical measurement report](docs/rx9070/results/2026-12-13-local.md), [compact logs and rows](docs/rx9070/results/2026-12-13-logs/), [Dec 14 engineering ledger](docs/rx9070/STATUS.md), [PF08 parity](docs/rx9070/PF08-CORRECTNESS.md). Ubuntu 26.04, Mesa RADV 26.2.4, Vulkan 1.4.354; [exact tested GGUF pair](docs/rx9070/MODEL-SETUP.md). The historical runs predate the sanitized public snapshot; the latest ordinary observations are from the subsequent local acceptance run, not a new kernel implementation.
 - Strata RX 9070: anonymized maintainer-reported physical benchmark summaries from Dec 8–12, 2026; raw operator logs are not distributed. [Configuration and comparability details](docs/rx9070/COMPARISON-METHOD.md). These are separate observations, not new reruns of Strata by this project.
 - Original Citron XTX: [upstream base README at 1dae5ce5](https://github.com/kazuho/citron/blob/1dae5ce55c21ef3165d47774005605222fc0f6f6/README.md) and [pinned upstream benchmark](https://github.com/kazuho/citron/blob/1dae5ce55c21ef3165d47774005605222fc0f6f6/benchmark.md), measurements at 96819db. The full upstream analysis remains at that immutable public revision rather than duplicating RDNA3-only instructions here.
 

@@ -17,18 +17,19 @@ A lightweight, native Vulkan inference engine for local AI agents and developer 
 - **Fast experimental decoding:** DFlash2 and eight-token committed prefill (PF08) with selected physical parity checks.
 - **Simple deployment:** native CLI, local HTTP API, optional browser UI and llama-swap profiles.
 
-**0.1.0-beta.1 candidate — unpublished.** Native build and CI passed on the initial public snapshot. Physical RX 9070 development tests are documented; final candidate correctness and soak gates remain open.
+**0.1.0-beta.1 candidate — unpublished.** Native and portable CI passed on the reviewed 9c7e72a snapshot. Ordinary physical tests completed on the unchanged inference engine; correctness, guard recovery and full integration sign-off remain open.
 
 ## Performance on RX 9070
 
-| Historical workload | Prefill tok/s | Decode tok/s |
+| Measured workload | Prefill tok/s | Decode tok/s |
 |---|---:|---:|
-| Ordinary, 22K prompt, 32K context | 3,704 | 166 |
-| Ordinary, near 64K context | 3,553 | 137 |
+| Ordinary, 21,808 input / 4,096 output, 32K | 3,761 | 167 |
+| Ordinary, near 64K context | 3,779 | 164 |
+| Ordinary, near 32K context | 3,776 | 166 |
 | DFlash2 + PF08, live 21K prompt (experimental) | 3,680 | 276 |
 | DFlash2 + PF08, high-acceptance generation segment (experimental) | — | 440 |
 
-The 440 tok/s observation is one 1,577-token segment, not a guaranteed sustained rate. Ordinary and speculative rows use different workloads. [See full comparison with Strata on RX 9070 and upstream Citron on RX 7900 XTX](benchmark.md), including conditions, memory and correctness caveats.
+Ordinary rows are maintainer-reported Dec 14 physical medians (raw logs retained locally). The 440 tok/s observation is one 1,577-token segment, not a guaranteed sustained rate. Ordinary and speculative rows use different workloads. [See full comparison with Strata on RX 9070 and upstream Citron on RX 7900 XTX](benchmark.md), including conditions, memory and correctness caveats.
 
 ## Quick start
 

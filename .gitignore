@@ -16,6 +16,5 @@
 *.key
 /dist/
 
-# Local test vectors/generators and raw evidence (preserve locally, do not publish)
+# Local generated test vectors and raw evidence (do not publish)
 /diagnostics/fixtures/
-/diagnostics/make-fixed-23-tokens.rb

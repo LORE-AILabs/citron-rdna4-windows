@@ -26,7 +26,7 @@ ruby diagnostics/rx9070-matrix.rb --modes ordinary \
   --limit 256 --warmups 1 --repeats 3 --temperature 0 --seed 42 --hash-models
 ```
 
-Use --dry-run to inspect the planned commands. Run separately at 16384/32 and 65536/4096 with matching prompt fixtures. The current benchmark wrapper is not a universal experimental-mode launcher; use direct bin/citron --experimental for research. For the full gate driver set CITRON_PROMPT_16K, CITRON_PROMPT_32K, CITRON_PROMPT_64K, CITRON_PROMPT_22K to synthetic fixtures sized by the actual tokenizer (near-capacity within 2048 tokens and leave 256 output; 20K–24K fixture allows 4096 output).
+Use --dry-run to inspect the planned commands. Run separately at 16384/32 and 65536/4096 with matching prompt fixtures. Use explicit --experimental on both the matrix and direct benchmark wrapper for research modes; inspect --dry-run first. Ordinary acceptance does not opt in. The historical default matrix includes experiments, so specify --modes ordinary and explicit context/batch or explicitly opt in. For the full gate driver set CITRON_PROMPT_16K, CITRON_PROMPT_32K, CITRON_PROMPT_64K, CITRON_PROMPT_22K to synthetic fixtures sized by the actual tokenizer (near-capacity within 2048 tokens and leave 256 output; 20K–24K fixture allows 4096 output).
 
 ```sh
 bash diagnostics/beta-acceptance.sh
@@ -44,3 +44,5 @@ The driver checks model hashes, builds/tests, sequential matrix, exact output co
 Use [beta gate contract](../release/BETA.md) for exact release criteria. Use [comparison protocol](COMPARISON-METHOD.md) for matched engine workloads. Historical experimental diagnostics are in [PF08](PF08-CORRECTNESS.md), [DFlash2](DFLASH-RDNA4-PARITY.md) and [prefill](PF06-PF08-OPTIMIZATION.md); no relaxed thresholds or active KV streaming claims.
 
 Publish only anonymized compact evidence: source, model and fixture hashes; backend/driver, actual input/output, timing boundaries, median/range, memory counters and correctness. Keep raw logs outside Git.
+
+Replay current-format soak evidence with `ruby diagnostics/soak-validation.rb SOAK.jsonl`. Legacy logs lacking boundary metrics are partial only. See [remediation](../release/REMEDIATION.md) for the targeted hardware closure sequence.

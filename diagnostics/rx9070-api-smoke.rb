@@ -33,4 +33,10 @@ events = frames.map { |line| JSON.parse(line) }
 text = events.filter_map { |e| e.dig('choices',0,'delta','content') }.join
 abort 'Streaming parity failed' unless text==message.call(cold).fetch('content')
 abort 'Missing usage' unless events.any? { |e| e['usage'] }
+edit = data.merge(messages:[{role:'user',content:'Return a Python function that multiplies two integers.'}])
+edit_warm=JSON.parse(post.call(edit.merge(cache_prompt:true)))
+edit_cold=JSON.parse(post.call(edit.merge(cache_prompt:false)))
+abort 'Edited prompt cache parity failed' unless message.call(edit_warm)==message.call(edit_cold)
+rewind=JSON.parse(post.call(data.merge(cache_prompt:true)))
+abort 'Rewind cache parity failed' unless message.call(rewind)==message.call(cold)
 puts JSON.pretty_generate(cold: cold['timings'], warm: warm['timings'], other: other['timings'],status:'passed')

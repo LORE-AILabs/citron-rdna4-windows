@@ -7,6 +7,7 @@ require 'fileutils'
 require 'digest'
 require 'time'
 require_relative '../lib/citron/tuning'
+require_relative '../lib/citron/release_policy'
 
 root = File.expand_path('..',__dir__)
 opts = {contexts:[32768,65536,131072],batches:['auto','512','4096'],widths:[2,4,8],
@@ -19,6 +20,7 @@ parser = OptionParser.new do |o|
   %i[contexts widths].each { |k| o.on("--#{k} LIST") { |v| opts[k] = v.split(',').map { |x| Integer(x,10) } } }
   %i[batches modes].each { |k| o.on("--#{k} LIST") { |v| opts[k] = v.split(',') } }
   o.on('--[no-]adaptive') { |v| opts[:adaptive] = v }
+  o.on('--experimental') { opts[:experimental] = true }
   o.on('--dry-run') { opts[:dry_run] = true }
   o.on('--hash-models') { opts[:hash_models] = true }
   o.on('--profile MODE',%w[full]) { |v| opts[:profile] = v }
@@ -34,12 +36,15 @@ begin
   batches = opts[:batches].map { |b| b=='auto' ? nil : Integer(b,10) }
   cases = opts[:contexts].uniq.product(batches.uniq,opts[:modes].uniq).flat_map do |ctx,batch,mode|
     (mode=='dflash' ? opts[:widths].uniq : [nil]).map do |width|
-      tuning = Citron::Tuning.new(draft:width ? opts[:draft] : nil,prefill_batch:batch,
+      effective = Citron::ReleasePolicy.configure!(context:ctx,batch:batch,draft:width ? opts[:draft] : nil,looped:nil,
+        langfix:false,experimental:!!opts[:experimental],host:nil,allow_remote:false,env:ENV.to_h)
+      tuning = Citron::Tuning.new(draft:width ? opts[:draft] : nil,prefill_batch:effective,
                         dflash2_width:width,dflash2_confidence:width ? opts[:confidence] : nil,
                         dflash2_adaptive:width ? opts[:adaptive] : nil)
       tuning.adaptive_for(opts[:temperature].zero?) if width
       args = ['bin/citron-bench',mode,'--model',opts[:model],'--prompt',opts[:prompt],'--gpu',opts[:gpu].to_s,
               '--context-size',ctx.to_s,'--limit',opts[:limit].to_s,'--seed',opts[:seed].to_s,'--temperature',opts[:temperature].to_s,'--vram']
+      args << '--experimental' if opts[:experimental]
       args += ['--drm-card',opts[:drm_card]] if opts[:drm_card]
       args += ['--prefill-batch',batch.to_s] if batch
       args += ['--draft',opts[:draft],'--dflash2-width',width.to_s,'--dflash2-confidence',opts[:confidence].to_s] if width

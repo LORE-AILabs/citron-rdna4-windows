@@ -17,7 +17,8 @@ if [[ -f "/sys/class/drm/$drm_name/device/vendor" ]]; then
   CITRON_DRM_CARD="/sys/class/drm/$drm_name"
 fi
 [[ "$(cat "$CITRON_DRM_CARD/device/vendor" 2>/dev/null)" == "0x1002" ]] || { echo 'DRM card is not an AMD device' >&2; exit 2; }
-[[ -r "$CITRON_DRM_CARD/device/mem_info_vram_total" ]] || { echo 'Missing VRAM counters for DRM card' >&2; exit 2; }
+[[ "$(cat "$CITRON_DRM_CARD/device/device" 2>/dev/null)" == "0x7550" ]] || { echo "Expected RX 9070-class DRM device" >&2; exit 2; }
+[[ -r "$CITRON_DRM_CARD/device/mem_info_vram_total" && -r "$CITRON_DRM_CARD/device/mem_info_gtt_used" ]] || { echo 'Missing VRAM counters for DRM card' >&2; exit 2; }
 export CITRON_DRM_CARD
 [[ "$CITRON_MODEL" == *-00001-of-00002.gguf ]]
 shard2="${CITRON_MODEL%-00001-of-00002.gguf}-00002-of-00002.gguf"
@@ -27,6 +28,9 @@ export CITRON_HOST_STAGING="${CITRON_HOST_STAGING:-1}"
 export CITRON_VRAM_GUARD_MIB="${CITRON_VRAM_GUARD_MIB:-512}"
 export CITRON_VRAM_RESERVE_MIB="${CITRON_VRAM_RESERVE_MIB:-512}"
 ruby -r ./lib/citron/release_policy -e 'Citron::ReleasePolicy.configure!(context:32768,batch:4096,draft:nil,looped:nil,langfix:false,experimental:false,host:"127.0.0.1",allow_remote:false)'
+reserve=$(ruby -e 'puts ARGV.map { |v| Integer(v,10) }.max' "$CITRON_VRAM_RESERVE_MIB" "$CITRON_VRAM_GUARD_MIB")
+port="${CITRON_BETA_PORT:-8083}"
+[[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && ((port<=65535)) || { echo "Invalid beta port" >&2; exit 2; }
 out="$PWD/build/beta-evidence/$(date -u +%Y%m%dT%H%M%SZ)-$$"
 mkdir -p "$out"
 {
@@ -68,15 +72,13 @@ matrix() {
       abort "missing memory headroom" unless peak.is_a?(Integer) && total-peak>=reserve*1024*1024
     end
     puts "Matrix gate passed: #{kind}, #{n} input, #{limit} output"
-  ' "$out/$label" "$context" "$limit" "$label" "$(cat "$CITRON_DRM_CARD/device/mem_info_vram_total")" "$CITRON_VRAM_GUARD_MIB"
+  ' "$out/$label" "$context" "$limit" "$label" "$(cat "$CITRON_DRM_CARD/device/mem_info_vram_total")" "$reserve"
 }
 matrix 16384 32 256 "$CITRON_PROMPT_16K" near16
 matrix 32768 4096 256 "$CITRON_PROMPT_32K" near32
 matrix 65536 4096 256 "$CITRON_PROMPT_64K" near64
 matrix 32768 4096 4096 "$CITRON_PROMPT_22K" long
 
-port="${CITRON_BETA_PORT:-8083}"
-[[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && ((port<=65535))
 pid=""
 cleanup() { if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; pid=""; fi; }
 trap cleanup EXIT
@@ -98,19 +100,7 @@ for entry in '16384 32' '32768 4096' '65536 4096'; do
   ruby diagnostics/beta-api-smoke.rb "http://127.0.0.1:$port" | tee "$out/monitoring-$context.json"
   if [[ "$context" == 65536 ]]; then
     ruby diagnostics/beta-soak.rb "http://127.0.0.1:$port" "$pid" "$CITRON_DRM_CARD" | tee "$out/soak.jsonl"
-    ruby -rsjson -e '
-      rows = File.readlines(ARGV[0]).map { |l| JSON.parse(l) }.select { |r| r["event"] == "sample" }
-      last = rows.last
-      abort "soak did not reach 50 requests" unless last && last["requests"] >= 50
-      abort "soak did not run for 30 minutes" unless last && last["seconds"] >= 1800
-      abort "soak final outcome not completed" unless last && last["status"]["last_outcome"] == "completed"
-      vram = rows.map { |r| r["memory"]["vram_bytes"] }
-      rss = rows.map { |r| r["memory"]["rss_kib"] }
-      abort "VRAM drift exceeds 256 MiB" if vram.max - vram.min > 256 * 1024 * 1024
-      abort "RSS drift exceeds 1 GiB" if rss.max - rss.min > 1024 * 1024
-      puts format("Soak memory trend OK: %d samples, %d requests, VRAM drift %.1f MiB, RSS drift %.1f MiB",
-                  rows.size, last["requests"], (vram.max - vram.min) / 1024.0 / 1024.0, (rss.max - rss.min) / 1024.0)
-    ' "$out/soak.jsonl"
+    ruby diagnostics/soak-validation.rb "$out/soak.jsonl" | tee "$out/soak-validation.json"
   fi
   cleanup
 done

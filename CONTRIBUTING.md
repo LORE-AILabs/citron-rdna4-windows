@@ -9,3 +9,5 @@ Contributions should be small, evidence-driven and focused on RX 9070 Linux/RADV
 - Configure Git author and committer to GitHub noreply addresses. Do not merge legacy private history. Never commit weights, raw logs, private prompts, machine paths or credentials.
 
 Open a focused issue or PR with reproduction, proposed change, test results and limitations. MIT attribution must remain intact.
+
+Before the first push, enable `git config --local core.hooksPath .githooks`. Use a verified GitHub noreply identity and inspect staged changes. The local hook checks pushed commit trees rather than only the working tree; it cannot protect direct API commits or remove already exposed objects.
