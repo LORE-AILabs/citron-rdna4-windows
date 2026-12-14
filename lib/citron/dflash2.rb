@@ -57,8 +57,8 @@ module Citron
 
       private
 
-      def bucket(p) = [(p*8).to_i,7].min
-      def cost(n) = @cost[n] || @unit*RELATIVE_COST.fetch(n)
+      def bucket(p) = [[(p*8).to_i,0].max,7].min
+      def cost(n) = @cost[n] || (@unit || 1.0)*RELATIVE_COST.fetch(n)
     end
 
     def self.decode(v, handle, vocab, anchor, limit, capacity, width, sampling, rng, draft_rng, confidence, adaptive)
