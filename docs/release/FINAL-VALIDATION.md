@@ -38,7 +38,7 @@ The exact historical token file and both logit captures are not tracked in the p
 
 ### Current-snapshot result (e47abc5)
 
-Fixture: first 23 tokens of a public synthetic harbor passage, committed as `diagnostics/fixtures/fixed-23-tokens.bin` (SHA-256 `328338bc8cdcf1289572c30eb3f432b02e05f3c2ff104d2a511b62ee7ccf3c40`; regenerable with `ruby diagnostics/make-fixed-23-tokens.rb MODEL.gguf`). Model: the documented GSQ IQ3_XXS first shard plus the IQ4_NL PLE shard. Both sides use the same 23 int32 token IDs.
+Fixture: first 23 tokens of a public synthetic harbor passage, retained locally at `diagnostics/fixtures/fixed-23-tokens.bin` (gitignored; SHA-256 `328338bc8cdcf1289572c30eb3f432b02e05f3c2ff104d2a511b62ee7ccf3c40`; regenerable locally (gitignored) with `ruby diagnostics/make-fixed-23-tokens.rb MODEL.gguf`). Model: the documented GSQ IQ3_XXS first shard plus the IQ4_NL PLE shard. Both sides use the same 23 int32 token IDs.
 
 | Positions | Top-1 matches | Relative L2 range | Minimum top-20 overlap |
 |---|---:|---:|---:|
