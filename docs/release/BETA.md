@@ -1,10 +1,10 @@
 # Focused beta 0.1.0-beta.1
 
-Owner decision 2026-12-14: separate project, Option A. Candidate frozen from 965c98364a5170914eb8b4909b28ed49b949e9cd. Release scope: ordinary text inference 16/32/64K, single RX 9070/Linux RADV, single active request, GSQ-RCO IQ3_XXS + validated PLE. DFlash2, PF08 and 128K/256K are explicit experiments, not supported. Other models/GPUs, loop adapter, LangFix, native16K batch, active KV streaming and multi-tenant operation excluded. Do not claim experimental speed as supported throughput.
+Focused independent candidate. Release scope: ordinary text inference 16/32/64K, single RX 9070/Linux RADV, single active request, GSQ-RCO IQ3_XXS + validated PLE. DFlash2, PF08 and 128K/256K are explicit experiments, not supported. Other models/GPUs, loop adapter, LangFix, native16K batch, active KV streaming and multi-tenant operation excluded. Do not claim experimental speed as supported throughput.
 
 ## Model and environment
 
-Historical validated pair (verify exact files, including symlink target):
+Historical tested pair (verify exact files, including symlink target); see [model setup](../rx9070/MODEL-SETUP.md):
 - [ISTA-DASLab target](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF): Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf SHA256 6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033.
 - [Unsloth PLE](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF): Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf SHA256 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4. The adjacent target-named shard2 symlink must resolve to this specific file (IQ4_NL, [128,160003584]). Other compatible shards require separate quality validation. No automatic model downloads.
 - Historical submodules llama.cpp 7258196bf3df9cd7d78e8a00111f5412cf8c55da; LangFix 437916421358627f2f0c8b4d43002bdb8feaa6a9; record actual final gitlinks.
@@ -39,7 +39,7 @@ The independent repository is established. For a clean checkout:
     git clone --recurse-submodules https://github.com/tmasabari/citron-rdna4.git
     cd citron-rdna4
 
-Enable Issues, protect main, set project description and topics. Do not delete original fork or merge this branch upstream. After all gates pass, tag the tested commit and publish prerelease using GitHub CLI/UI. Source-only: git archive from exact tag, SHA256SUMS, release evidence and recursive clone instructions. Do not distribute binaries, bundled UI assets, or weights until third-party audit and portability validation. Release automation should prepare artifacts only; no automatic publication of unverified candidate.
+Enable Issues, protect main, set project description and topics. Keep the private development archive separate; do not import its history into this public project. After all gates pass, tag the tested commit and publish prerelease using GitHub CLI/UI. Source-only: git archive from exact tag, SHA256SUMS, release evidence and recursive clone instructions. Do not distribute binaries, bundled UI assets, or weights until third-party audit and portability validation. Release automation should prepare artifacts only; no automatic publication of unverified candidate.
 
 ## Automated local gate driver
 

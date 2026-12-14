@@ -1,3 +1,5 @@
+> Historical engineering handover; superseded for public beta by [current validation](VALIDATION.md) and [beta gates](../release/BETA.md). Do not treat old branches, old commands or mandatory 128K/256K research goals as the current beta contract.
+
 # Active local mission — correctness and 128K/256K DFlash2
 
 Historical development handover (not current beta instructions); reviewed code revision 96bcbb59bb5bda96e10e049029edc5a342c8d813. Previous one-shot round is archived at 96bcbb5 (historical internal revision). Read AGENTS.md, STATUS.md, LOCAL-EXECUTION-REVIEW.md, KV-STREAMING-DESIGN.md, CONTEXT.md, IMPLEMENTATION.md, VALIDATION.md and results/2026-12-13-local.md before edits.

@@ -4,7 +4,7 @@
 
 Reviewed local execution commit: 96bcbb5 (historical internal revision). This is historical technical evidence; current release gates are in docs/release/STATUS.md. Historical and current results must not be conflated.
 
-**Release blocked for mandatory correct 128K/256K speculative inference.** Ordinary mode is a conditional release candidate, not final production sign-off. DFlash2 runs but does not pass parity. Active-context KV streaming does not exist yet.
+**Historical research program: correct 128K/256K speculative inference remained blocked.** Ordinary mode is a conditional release candidate, not final production sign-off. Early DFlash2 failed parity; later selected parity fixtures passed as recorded below. Active-context KV streaming does not exist yet.
 
 | Gate | Current state |
 |---|---|
@@ -19,15 +19,15 @@ Reviewed local execution commit: 96bcbb5 (historical internal revision). This is
 
 - [LOCAL-EXECUTION-REVIEW.md](LOCAL-EXECUTION-REVIEW.md): executive findings, numerical investigation, upstream XTX comparison, benchmark/memory data, R01–R12.
 - [KV-STREAMING-DESIGN.md](KV-STREAMING-DESIGN.md): capacity requirements, existing primitives, design, estimated memory and validation.
-- [CONSOLIDATED-HANDOVER.md](CONSOLIDATED-HANDOVER.md): active one-shot mission.
+- [CONSOLIDATED-HANDOVER.md](CONSOLIDATED-HANDOVER.md): historical one-shot mission.
 - [Local report](results/2026-12-13-local.md), [82 archived benchmark rows and compact logs](results/2026-12-13-logs/): authoritative local evidence, unchanged.
-- [Deployment](../../deployment/rx9070/README.md): guarded ordinary 16/32/64/128K only. DFlash2 still experimental. Preserve existing config and no auto downloads.
+- [Deployment](../../deployment/rx9070/README.md): current guarded ordinary 16/32/64K only; historical 128K remains experimental. DFlash2 still experimental. Preserve existing config and no auto downloads.
 
 Baseline: RX 9070 RADV gfx1201 16304 MiB board. Local GPU enumeration and storage paths omitted. Use the documented model first shard; reuse existing UD-Q4_K_XL shard2 symlink (IQ4_NL, [128,160003584], required 160003086), existing compatible Q8_0 DFlash2. Hashes and exact environment in local report.
 
 Historical references: upstream base 1dae5ce5; original RX 9070 947a2c8 (294.57 t/s short DFlash2 functional smoke); prior handover 0da771e; corrected local implementation e8da13d. Preserve local rollback branches. The upstream XTX author reports same-width parity and accepted-prefix checks; no identical physical comparison on XTX here. RDNA4 is leading hypothesis, not confirmed root cause.
 
-This update is documentation only. No engine implementation or new physical tests were performed. Next execution must implement and validate the mandatory capacity and correctness work, not stop at ordinary mode or allocation-only screens.
+This update is documentation only. No engine implementation or new physical tests were performed. For current work follow the focused beta gates; the remaining capacity and correctness work belongs to the deferred experimental research program.
 
 ## P0 speculative verification remediation candidate
 

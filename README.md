@@ -1,44 +1,104 @@
 # Citron-RDNA4
 
-Independent downstream project based on [Citron](https://github.com/kazuho/citron) by Kazuho Oku (MIT). Optimized for single-user local Qwen4-35B-A3B inference on AMD Radeon RX 9070 16 GiB (gfx1201) using Ruby, native C and Vulkan. Original upstream copyright and MIT attribution are retained; this public repository uses a sanitized snapshot rather than importing the development history; we do not require merging changes upstream.
+**Local Qwen4-35B-A3B inference optimized for AMD Radeon RX 9070 (16 GiB).**
 
-**0.1.0-beta.1 candidate — not a published release.** See [release gates](docs/release/BETA.md). This is the independent project; physical sign-off and CI are pending.
+[![Beta candidate CI](https://github.com/tmasabari/citron-rdna4/actions/workflows/beta-ci.yml/badge.svg)](https://github.com/tmasabari/citron-rdna4/actions/workflows/beta-ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-| Candidate feature | Scope |
+A lightweight, native Vulkan inference engine for local AI agents and developer workflows. Built on [Citron](https://github.com/kazuho/citron) by Kazuho Oku, with RDNA4-specific compute and memory improvements for gfx1201.
+
+[Quick start](#quick-start) · [Benchmarks](benchmark.md) · [Documentation](docs/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+
+## Why Citron-RDNA4?
+
+- **AMD-first:** wave32 cooperative-matrix kernels tuned for RX 9070; no ROCm or CUDA required for native inference.
+- **Compact inference:** Qwen4-35B-A3B IQ3_XXS, packed GGUF weights, host staging and memory guards.
+- **Local agents:** OpenAI-compatible chat and raw completions, streaming, reasoning controls, tools and session/prefix caching.
+- **Fast experimental decoding:** DFlash2 and eight-token committed prefill (PF08) with selected physical parity checks.
+- **Simple deployment:** native CLI, local HTTP API, optional browser UI and llama-swap profiles.
+
+**0.1.0-beta.1 candidate — unpublished.** Native build and CI passed on the initial public snapshot. Physical RX 9070 development tests are documented; final candidate correctness and soak gates remain open.
+
+## Performance on RX 9070
+
+| Historical workload | Prefill tok/s | Decode tok/s |
+|---|---:|---:|
+| Ordinary, 22K prompt, 32K context | 3,704 | 166 |
+| Ordinary, near 64K context | 3,553 | 137 |
+| DFlash2 + PF08, live 21K prompt (experimental) | 3,680 | 276 |
+| DFlash2 + PF08, high-acceptance generation segment (experimental) | — | 440 |
+
+The 440 tok/s observation is one 1,577-token segment, not a guaranteed sustained rate. Ordinary and speculative rows use different workloads. [See full comparison with Strata on RX 9070 and upstream Citron on RX 7900 XTX](benchmark.md), including conditions, memory and correctness caveats.
+
+## Quick start
+
+### 1. Build
+
+On Ubuntu 26.04 with recent Mesa RADV and cooperative-matrix-capable GLSL tooling:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y git git-lfs ruby ruby-dev ruby-minitest ruby-webrick rake \
+  build-essential cmake libvulkan-dev mesa-vulkan-drivers vulkan-tools \
+  glslc spirv-tools unzip ca-certificates curl
+git lfs install
+git clone --recurse-submodules https://github.com/tmasabari/citron-rdna4.git
+cd citron-rdna4
+rake compile
+bin/citron --version
+```
+
+### 2. Configure model and GPU
+
+Download or reuse the [tested two-shard model](docs/rx9070/MODEL-SETUP.md) and verify its checksums. Set the first shard path and the Vulkan index of your discrete RX 9070.
+
+```sh
+read -r -p 'Absolute path to first GGUF shard: ' CITRON_MODEL
+vulkaninfo --summary
+read -r -p 'Vulkan index of RX 9070: ' CITRON_GPU
+export CITRON_MODEL CITRON_GPU
+```
+
+### 3. Run
+
+```sh
+deployment/rx9070/serve-ordinary.sh 32768 4096
+```
+
+Connect your agent or OpenAI-compatible client to **http://127.0.0.1:8083/v1** using model **qwen4-35b-a3b-rdna4**.
+
+```sh
+curl -fsS http://127.0.0.1:8083/v1/models
+curl -fsS http://127.0.0.1:8083/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"qwen4-35b-a3b-rdna4","messages":[{"role":"user","content":"Explain binary search."}],"max_tokens":128,"temperature":0}'
+```
+
+The HTTP service has no built-in authentication. Keep it on loopback; model allocation is lazy on first inference.
+
+## Choose a configuration
+
+| Context | Physical prefill batch | Status |
+|---:|---:|---|
+| 16K | 32 | Small beta candidate |
+| 32K | 4096 | Default beta candidate |
+| 64K | 4096 | Long beta candidate |
+| 128K ordinary | 4096 | Historical smoke; experimental |
+| DFlash2 / PF08 | See tuning guide | Experimental |
+
+One GPU engine and one active inference at a time. Context includes input and output. Other GPUs, models, Windows/WSL and 256K are not certified. Active KV streaming is not implemented.
+
+## Developer resources
+
+| Guide | What you will find |
 |---|---|
-| OS/GPU | Native Linux, RX 9070 gfx1201, RADV; other devices/OS not certified |
-| Model | GSQ-RCO IQ3_XXS first shard plus the specifically validated compatible PLE shard |
-| Ordinary | 16K/32K/64K total context, text only, one active inference |
-| API | OpenAI-compatible subset: models, raw/chat completions, SSE, reasoning and tools; monitoring |
-| Experimental | DFlash2, PF08, other quantizations/models, 128K/256K, nonbaseline batches; not supported beta modes |
-| Not implemented | Active KV streaming; no transparent spill guarantee |
+| [Getting started](docs/GETTING-STARTED.md) | Prerequisites, CLI, API, UI, tests |
+| [Model setup](docs/rx9070/MODEL-SETUP.md) | Exact files, checksums, compatible PLE |
+| [Deployment](deployment/rx9070/README.md) | Context profiles, llama-swap, monitoring |
+| [Benchmarks](benchmark.md) | RX 9070 vs Strata vs original XTX |
+| [Experimental tuning](docs/rx9070/EXPERIMENTAL.md) | DFlash2, PF08, memory controls |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Build, device, memory and API failures |
+| [Architecture](docs/rx9070/ARCHITECTURE.md) | Compute, memory and scheduling |
+| [Release status](docs/release/STATUS.md) | Validation, limitations and open gates |
 
-## Build from source
-
-Install Ruby (development headers), Rake, Minitest, WEBrick, C/C++ compiler/OpenMP, CMake, Make, Vulkan headers and loader, recent glslc with GL_KHR_cooperative_matrix, SPIR-V Tools, Git LFS and unzip. Tested historical environment: Ubuntu 26.04, Ruby 3.3, RADV Mesa 26.2.4. The beta commit still needs clean-machine validation.
-
-    git submodule update --init --recursive
-    JOBS=8 rake release_check
-    bin/citron --version
-
-Optional browser UI: rake chat_ui (may fetch UI assets), then --ui. API-only mode does not fetch or require UI. No weights are shipped; download and verify independently. See [model provenance and checksums](docs/release/BETA.md#model-and-environment) before using a shard pair.
-
-## Run
-
-    export CITRON_MODEL=/absolute/path/to/first-shard.gguf
-    vulkaninfo --summary
-    read -r -p 'Vulkan index of the discrete RX 9070: ' CITRON_GPU
-    export CITRON_GPU
-    deployment/rx9070/serve-ordinary.sh 32768 4096
-
-API: http://127.0.0.1:8083/v1 ; /v1/models, /api/health, /api/status, /metrics. HTTP has no authentication. Do not expose it publicly. --allow-remote is explicit and is only for a protected network/proxy. Health/readiness mean HTTP acceptance; graph_ready indicates graph creation, not a GPU probe.
-
-CLI defaults to 32K and chooses the candidate batch (32 up to 16K, 4096 above). Explicit --experimental restores access to research configurations, including DFlash2, without a beta guarantee. No precision/context downgrade on memory errors. See [deployment](deployment/rx9070/README.md) and bin/citron --help.
-
-## Performance and release evidence
-
-[RX 9070 engineering status](docs/rx9070/STATUS.md), [historical measured results](docs/rx9070/results/2026-12-13-local.md), and [PF08 parity](docs/rx9070/PF08-CORRECTNESS.md). Historical upstream RX 7900 XTX results in benchmark.md are not RX 9070 claims. Current candidate performance must be reproduced on the final SHA.
-
-## License and contributing
-
-MIT; original copyright retained in LICENSE. See [third-party provenance](docs/release/THIRD-PARTY.md), [security](SECURITY.md) and [changelog](CHANGELOG.md). Report correctness problems with commit, driver, model hashes, prompt token count, minimal synthetic reproducer and redacted logs; never submit private prompts or model weights.
+MIT licensed. Original upstream copyright and attribution retained. Contributions welcome with reproducible, privacy-reviewed evidence; see [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [changelog](CHANGELOG.md).

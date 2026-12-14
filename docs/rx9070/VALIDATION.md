@@ -1,71 +1,46 @@
-# Validation protocol
+# RX 9070 validation and reproduction
 
-## Reproduction (local)
+Current beta scope: ordinary 16K/32K/64K, 32/4096/4096 physical batches, exact [tested model](MODEL-SETUP.md). Historical research gates for 128K/256K DFlash2 remain open and deferred; they are not required modes in the focused beta.
+
+## 1. Verify build and source
+
 ```sh
-git clone https://github.com/tmasabari/citron-rdna4.git
-cd citron-rdna4
-git submodule update --init
+git submodule update --init --recursive
 git rev-parse HEAD
-git submodule status
-vulkaninfo --summary
-rake compile
-rake test
-bin/citron --help
-bin/citron-bench --help
+JOBS=8 rake release_check
+ruby diagnostics/check-public-tree.rb
+ruby diagnostics/check-public-history.rb
 ```
-After G1, use actual GPU index and exact compatible model:
+
+No GPU inference is needed for build CI. Record actual driver/device properties locally. Set CITRON_MODEL, CITRON_GPU and CITRON_DRM_CARD (matching selected GPU sysfs directory) using local enumeration. Stop other GPU engines. Use a clean shell with ordinary flags.
+
+## 2. Run a reproducible ordinary benchmark
+
+Set PROMPT to a preformatted synthetic raw prompt file, actual length within context minus generation. Do not pass private chats. With explicit context/batch and mode, the matrix avoids historical experimental defaults:
+
 ```sh
-export MODEL=/absolute/path/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
-vulkaninfo --summary
-read -r -p 'Vulkan index of the discrete GPU: ' GPU
-export GPU
-printf 'Write a Python function to merge sorted lists.\n' | bin/citron --model "$MODEL" --gpu "$GPU" --context-size 8192 --max-output-tokens 256 --temperature 0
-bin/citron-bench ordinary --gpu "$GPU" --model "$MODEL" --context-size 16384 --prompt /absolute/path/preformatted-prompt.txt --prefill-batch 256
+export CITRON_HOST_STAGING=1 CITRON_VRAM_GUARD_MIB=512 CITRON_VRAM_RESERVE_MIB=512
+ruby diagnostics/rx9070-matrix.rb --modes ordinary \
+  --model "$CITRON_MODEL" --gpu "$CITRON_GPU" --drm-card "$CITRON_DRM_CARD" \
+  --prompt "$PROMPT" --contexts 32768 --batches 4096 \
+  --limit 256 --warmups 1 --repeats 3 --temperature 0 --seed 42 --hash-models
 ```
-Check benchmark GPU selection/options in pinned source; ensure selected device matches. Built-in python/english prompts may be ~65K and do not fit an 8K context; use appropriately sized preformatted prompt files. Draft benchmark only after fit:
+
+Use --dry-run to inspect the planned commands. Run separately at 16384/32 and 65536/4096 with matching prompt fixtures. The current benchmark wrapper is not a universal experimental-mode launcher; use direct bin/citron --experimental for research. For the full gate driver set CITRON_PROMPT_16K, CITRON_PROMPT_32K, CITRON_PROMPT_64K, CITRON_PROMPT_22K to synthetic fixtures sized by the actual tokenizer (near-capacity within 2048 tokens and leave 256 output; 20K–24K fixture allows 4096 output).
+
 ```sh
-bin/citron-bench dflash --gpu "$GPU" --model "$MODEL" --draft "$DRAFT" --context-size 16384 --prompt /absolute/path/preformatted-prompt.txt
+bash diagnostics/beta-acceptance.sh
 ```
-Server after stable smoke test: rake chat_ui if needed; bin/citron --listen 8080 --model "$MODEL" --gpu "$GPU" --context-size 16384 --cache-sessions 1 --cache-ram 4096. Engine tuning flags --prefill-batch and --dflash2-* are now accepted with --listen; --raw-prompt remains stdin-only. Use the consolidated handover for the current one-shot workflow.
 
-## Matrix
-| Workload | Context | Output | Modes |
-|---|---:|---:|---|
-| Short correctness | 8192 | 256 | ordinary greedy, reference |
-| Short decode | 8192 | 4096 | ordinary, draft, Strata |
-| 8K prompt | 16384 | 256/1024 | ordinary, draft |
-| 22K agent prompt | 32768 | 1024/4096 | ordinary, draft, Strata |
-| 32K prompt | 65536 | 256/1024 | only after fit |
-| 65K prompt | 131072 | 256 | ordinary, DFlash2 after fit |
-| Near 128K (e.g. 127K tokens) | 131072 | 256+ | mandatory ordinary and DFlash2 |
-| Near 256K (e.g. 261K tokens) | 262144 | 256+ | mandatory ordinary and DFlash2; streamed if needed |
-| Sustained long generation | 131072 / 262144 | 4096 | mandatory DFlash2; prompt sized to leave room |
-| Boundary/rollback | minimum fitting | varied | draft widths, sessions |
+The driver checks model hashes, builds/tests, sequential matrix, exact output count and sampled VRAM reserve, API and soak. Output stays under ignored build directories. Early EOS is not a sustained generation pass.
 
-Run warm-up then at least 3 measured repeats per configuration, same input and settings, distinguish cold/warm cache, report median and spread. Record prompt tokens, emitted tokens including reasoning, prefill/decode elapsed, TTFT, peak dedicated VRAM and host RAM, driver budget, GPU clocks/power/temperature if available, draft acceptance and verifier times. Use sysfs amdgpu memory counters where available plus allocation logs; do not infer VRAM fit solely from successful output. Avoid concurrent workloads.
+## 3. Required acceptance
 
-## Acceptance
-G0: build/test logs, pinned environment and model hashes.
-G1: correct discrete GPU selected, feature checks and smoke test; upstream behavior preserved by tests/review (physical XTX validation may be unavailable).
-G2: no allocation failure, no unplanned system-memory spill, measured headroom >= configured reserve, deterministic budget error and cleanup tests.
-G3: numerical tolerance justified against reference; greedy exact token equality on stable fixtures (investigate near-ties), correct expert routing/tails; no regressions outside measurement noise. Promote only meaningful median improvement (proposed >=5% targeted workload, no >3% regression on agreed secondary workloads unless documented and accepted).
-G4: accepted prefix and rollback correctness, greedy match on stable fixtures, sampling distribution tests rather than same-seed text guarantee, net speedup over ordinary. Both 128K and 256K total context must pass actual near-capacity generation and sustained output; short-prompt allocation is insufficient. Preserve strict existing diagnostics, investigate first divergent tensor and legitimate rounding separately.
-G5: repeated sessions and cache correctness, API smoke/streaming, no OOM or stale state, reproducible comparison and known limitations. No speculative deployment before mandatory correctness/capacity gates.
+- Independent CPU reference/logit investigation and stable greedy token fixtures; batch differences and 21/23 top-1 comparison are unresolved.
+- Near-limit actual inference at all three ordinary profiles, three repetitions, headroom at least configured 512 MiB, guard rejection/recovery, no silent fallback.
+- JSON/SSE, cache edit/rewind/isolation, stop, sampled generation, real disconnect and recovery, llama-swap switching; at least 30 minutes and 50 requests on long profile, memory trend review.
+- Final clean install and CI, security/license/source-only release checks.
 
-Targets (not guarantees): match/exceed existing Strata ~139 tok/s short decode and ~4768 tok/s 22K prefill in controlled tests; stretch 200+ code tok/s. No requirement to reproduce XTX 300. Report failure honestly.
+Use [beta gate contract](../release/BETA.md) for exact release criteria. Use [comparison protocol](COMPARISON-METHOD.md) for matched engine workloads. Historical experimental diagnostics are in [PF08](PF08-CORRECTNESS.md), [DFlash2](DFLASH-RDNA4-PARITY.md) and [prefill](PF06-PF08-OPTIMIZATION.md); no relaxed thresholds or active KV streaming claims.
 
-## Evidence schema
-Store compact results under docs/rx9070/results/ with date, commit, submodule, device/driver, model hashes, command, input hash/token count, seed, context, batch, draft settings, timings, memory, test outcome and log location. Keep private prompts and large logs outside Git.
-
-For the integrated implementation, run rake policy_test and the scripts in [CONSOLIDATED-HANDOVER.md](CONSOLIDATED-HANDOVER.md); the sweep includes exact commands, sampled memory, median/range and emitted-token counts when reported.
-
-## Active KV validation additions
-Use KV-STREAMING-DESIGN.md for residency planner, byte-exact gather, causal selection, page/slot mapping and pinning, commit/rollback, cancellation and cache isolation. Verify resident oracle on fitting contexts and reference traces at long capacity; record cold transfers, cache hits, bytes per emitted token, per-process resident VRAM/GTT, board peaks and actual system RAM. Measure near-capacity and 4096-output probes at both mandatory contexts, at least three measured repeats for promoted configs plus soak. 512 MiB guard remains baseline. No unintended weight spill, silent quality/context change or relaxed diagnostics. Exact matched Strata comparison only when available; XTX physical regression remains explicit external blocker. Performance aspirations 250–300+ speculative decode and 4500–5000+ prefill, not guarantees.
-
-## PF06–PF08 acceptance addendum
-
-Run the exact baseline and independent/combined flags documented in PF06-PF08-OPTIMIZATION.md. Run new check-rdna4-prefill diagnostic (strict bytes), changed shader validation, strict long/short verifier, frozen HTTP short-tail append/rewind/park/cancel tests and repeatable performance/VRAM measurements. Use no output tolerance relaxation or silent fallback. Native physical4096 only for measured baseline; 16K allocator failure remains open. Track candidate selection and any failures in STATUS.
-
-## PF08 P0 gate (supersedes prior native16-tail acceptance)
-
-Follow PF08-CORRECTNESS.md; mode25 retired, mode26 commits eight known tokens via existing verifier. Require strict target KV, recurrence, PLE history, all five features, confirmed draft ring/forecast and next logits hashes, then fixed greedy HTTP output parity and cache/long-context tests. Record any mismatch; no tolerance relaxation. Native slots already built, new source Ruby only.
+Publish only anonymized compact evidence: source, model and fixture hashes; backend/driver, actual input/output, timing boundaries, median/range, memory counters and correctness. Keep raw logs outside Git.

@@ -1,17 +1,35 @@
-# Citron-RDNA4 beta deployment
+# Deploy Citron-RDNA4 on RX 9070
 
-Candidate ordinary profiles: 16K/32, 32K/4096 and 64K/4096 (context/physical prefill batch). Set the Vulkan index explicitly; never assume card1 on another machine. Use only one GPU engine. No automatic model downloads. Build with rake compile; optional UI needs rake chat_ui and --ui.
+Follow [getting started](../../docs/GETTING-STARTED.md) and [model setup](../../docs/rx9070/MODEL-SETUP.md) first. Export CITRON_MODEL and CITRON_GPU; use actual Vulkan enumeration. Ordinary profiles (context / physical batch):
 
-    export CITRON_ROOT="$PWD"
-    export CITRON_MODEL=/absolute/path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
-    vulkaninfo --summary
-    read -r -p 'Vulkan index of the discrete RX 9070: ' CITRON_GPU
-    export CITRON_GPU
-    deployment/rx9070/serve-ordinary.sh 32768 4096
+| Profile | Command |
+|---|---|
+| 16K | deployment/rx9070/serve-ordinary.sh 16384 32 |
+| 32K | deployment/rx9070/serve-ordinary.sh 32768 4096 |
+| 64K | deployment/rx9070/serve-ordinary.sh 65536 4096 |
 
-Or use llama-swap (not both):
+Default port 8083; supply optional third argument for another port. All advertise qwen4-35b-a3b-rdna4 and use host staging, guard >=512 MiB, two sessions and 4096 MiB host cache payload budget. Stop other engines; only one active inference.
 
-    llama-swap -validate -config deployment/rx9070/llama-swap.yaml
-    llama-swap -listen 127.0.0.1:8090 -config deployment/rx9070/llama-swap.yaml
+## llama-swap
 
-All profiles advertise qwen4-35b-a3b-rdna4. Only one is resident. 128K and DFlash2 are experimental and deliberately absent from the proxy. HTTP has no authentication; bind loopback. See docs/release/BETA.md for final hardware sign-off.
+Use the supplied [configuration](llama-swap.yaml) with a compatible llama-swap version (historical smoke used v279). From repo root:
+
+```sh
+export CITRON_ROOT="$PWD"
+# CITRON_MODEL and CITRON_GPU must be exported in the proxy environment.
+llama-swap -listen 127.0.0.1:8090 -config deployment/rx9070/llama-swap.yaml
+```
+
+Do not run a separate backend at the same time. Select citron-rx9070-16k, citron-rx9070-32k or citron-rx9070-64k through the proxy. Routing group is exclusive; only one resident profile. Validate flags against llama-swap --help, and test actual switching before deployment.
+
+## Monitoring
+
+```sh
+curl -fsS http://127.0.0.1:8083/v1/models
+curl -fsS http://127.0.0.1:8083/api/health
+curl -fsS http://127.0.0.1:8083/readyz
+curl -fsS http://127.0.0.1:8083/api/status
+curl -fsS http://127.0.0.1:8083/metrics
+```
+
+Health is HTTP-only; graph_ready indicates allocation/binding, not a fit guarantee. No built-in authentication; bind loopback or protect via authenticated proxy. See [monitoring semantics](../../docs/rx9070/HTTP-MONITORING.md), [troubleshooting](../../docs/TROUBLESHOOTING.md). DFlash2 and 128K intentionally absent from ordinary proxy config; see [experimental guide](../../docs/rx9070/EXPERIMENTAL.md).

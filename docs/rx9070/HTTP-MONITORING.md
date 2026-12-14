@@ -16,20 +16,20 @@ Cold graph is normal: Vulkan graph allocation occurs on the first inference requ
 
 ## Alias
 
-Add `--alias qwen4-35b-a3b-swift` for Swift or `--alias qwen4-35b-a3b-citron` for original target. The alias is the advertised ID and returned in raw/chat responses, /v1/models and /props. Exact original GGUF metadata name remains accepted in requests and lookup; unknown model IDs stay 404. Without the option, old behavior is unchanged. Alias is server-only and does not alter tokenizer, weights or cache.
+Add `--alias qwen4-35b-a3b-rdna4` for the public model. The alias is the advertised ID and returned in raw/chat responses, /v1/models and /props. Exact original GGUF metadata name remains accepted in requests and lookup; unknown model IDs stay 404. Without the option, old behavior is unchanged. Alias is server-only and does not alter tokenizer, weights or cache.
 
-Example launcher argument: `--alias qwen4-35b-a3b-citron`. llama-swap useModelName must equal this alias; external proxy model ID and aliases may differ. Health check /v1/models or /health.
+Example launcher argument: `--alias qwen4-35b-a3b-rdna4`. llama-swap useModelName must equal this alias; external proxy model ID and aliases may differ. Health check /v1/models or /health.
 
 ## Metrics
 
 All citron_*_total counters are process-local and reset on restart. Request started/completed/failed/cancelled track generation attempts, not rejected request validation or health polls. Active/queued gauges refer to the single inference slot; scrape does not acquire that mutex. Counters prompt_tokens (fresh), cached_tokens, output_tokens, prompt_seconds, decode_seconds, draft_rounds, draft_proposed and draft_accepted represent successful generation accounting only; partial failed or cancelled work is excluded. Cancellation means a connection/IO exception observed during generation, not delivery confirmation after generation. Last successful rates and acceptance are omitted until available. Decode time/rate follows existing Timings semantics (excludes first emitted token); use rate counters for aggregate tokens/seconds with that caveat. No per-token locks or GPU query. Native names are not claimed to match the complete llama.cpp metrics schema.
 
 ```sh
-curl -fsS http://127.0.0.1:8082/api/health
-curl -fsS http://127.0.0.1:8082/readyz
-curl -fsS http://127.0.0.1:8082/api/status | jq
-curl -fsS http://127.0.0.1:8082/metrics
-curl -fsS http://127.0.0.1:8082/v1/models | jq
+curl -fsS http://127.0.0.1:8083/api/health
+curl -fsS http://127.0.0.1:8083/readyz
+curl -fsS http://127.0.0.1:8083/api/status | jq
+curl -fsS http://127.0.0.1:8083/metrics
+curl -fsS http://127.0.0.1:8083/v1/models | jq
 ```
 
-Validation: portable monitoring test 5 runs/60 assertions passed (counter arithmetic, exceptions, concurrent scraping, route and alias semantics). Exact tested module and test blob IDs verified. Real WEBrick mounted-route and server integration tests added to test/server_test.rb; full repository native-backed suite pending local execution. Run rake policy_test test; restart server, scrape before and after a generation. No native rebuild required if previous binaries are current. External monitoring client-specific status schema may require adaptation; its source/config is not available.
+Validation: portable monitoring test 5 runs/60 assertions passed (counter arithmetic, exceptions, concurrent scraping, route and alias semantics). Exact tested module and test blob IDs verified. Real WEBrick mounted-route and server integration tests added to test/server_test.rb; native-backed CI passed on the initial public snapshot; physical candidate integration remains pending. Run rake policy_test test; restart server, scrape before and after a generation. No native rebuild required if previous binaries are current. External monitoring client-specific status schema may require adaptation; its source/config is not available.

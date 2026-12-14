@@ -1,6 +1,6 @@
 # Engineering requirements and historical gate design
 
-Historical gate design and acceptance criteria; for current single-round release use [CONSOLIDATED-HANDOVER.md](CONSOLIDATED-HANDOVER.md). Keep evidence and results separated by gate without requiring sequential handoffs.
+Historical gate design and acceptance criteria; for current beta use [VALIDATION.md](VALIDATION.md) and [BETA.md](../release/BETA.md). Keep evidence and results separated by gate without requiring sequential handoffs.
 
 ## G0 — Reproduce and instrument
 Capture git rev-parse HEAD, git submodule status, lspci, vulkaninfo --summary and full relevant Vulkan features/limits, driver/ICD, GPU memory baseline, CPU and RAM. Build rake compile and rake test; rake chat_ui only if UI required. Record build logs and dependencies. Select discrete GPU by explicit --gpu index; do not accidentally use iGPU. Verify model shard metadata and checksums. Reuse exact compatible local files with symlinks if needed.

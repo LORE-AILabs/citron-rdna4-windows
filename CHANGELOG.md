@@ -8,3 +8,5 @@
 - RDNA4 fragment-layout corrections, memory diagnostics, tests and benchmark tooling inherited from the optimized branch.
 - DFlash2 and PF08 remain experimental; 128K/256K speculative capacity and active KV streaming are deferred.
 - Release blocked until current-commit CI, clean install, physical parity, soak and API tests pass.
+
+- Product README and developer documentation reorganized for RX 9070; comparative benchmark page includes same-board Strata and pinned original XTX measurements, with explicit workload limitations. No engine behavior changed.
