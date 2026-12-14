@@ -271,7 +271,7 @@ module Citron
       if @batch >= 64 && @prefill_delta == 'scalar'
         # Reference prefill recurrence shares the verified scalar contraction order.
         params = [args[1],args[2],args[3],args[4],args[5],args[6],args[7],args[11],vh,@batch,@position,args[12],@strides.fetch(args[2])]
-        @prompt_dispatches << [prompt_kernel('qwen4_delta_prefill_scalar'),params.pack('L*').ljust(64,"\0"),groups/16,1]
+        @prompt_dispatches << [prompt_kernel('qwen4_delta_prefill_scalar'),encode_dispatch(params),groups/16,1]
         return
       end
       coefficients = @delta_coefficients
@@ -285,7 +285,7 @@ module Citron
                  else
                    'qwen4_delta_prompt'
                  end
-        @prompt_dispatches << [prompt_kernel(shader),params.pack('L*').ljust(64,"\0"),groups/2,1]
+        @prompt_dispatches << [prompt_kernel(shader),encode_dispatch(params),groups/2,1]
         return
       end
       update = args.dup
@@ -302,7 +302,7 @@ module Citron
         if kernel.zero? && args.first.zero? && (pack = @recurrent_pack[args[3]])
           gate,q8 = pack
           params = [args[1],gate,args[2],q8,@strides.fetch(gate),args[5]]
-          @prompt_dispatches << [prompt_kernel('qwen4_recurrent_pack'),params.pack('L*').ljust(64,"\0"),groups,count]
+          @prompt_dispatches << [prompt_kernel('qwen4_recurrent_pack'),encode_dispatch(params),groups,count]
           return
         end
         return if kernel.zero? && args.first==24 && @recurrent_gated.key?(args[3])
@@ -318,14 +318,14 @@ module Citron
           residual,norm,normalized,qx,eps = @stream_prepares.fetch(args[2])
           x,branch,inject = combined
           params = [x,branch,inject,residual,norm,normalized,qx,eps,@strides.fetch(inject)]
-          @prompt_dispatches << [prompt_kernel('qwen4_combine_norm'),params.pack('L*').ljust(64,"\0"),4,count]
+          @prompt_dispatches << [prompt_kernel('qwen4_combine_norm'),encode_dispatch(params),4,count]
           return
         end
       end
       if kernel.zero? && args.first==22 && first.zero? && count%128==0 && (mix=@prefill_mix[args[2]])
         weight,quantized = mix
         params = [args[1],quantized,args[3],256,weight,0,0,0,0,8192]
-        @prompt_dispatches << [prompt_kernel('qwen4_hc_wmma'),params.pack('L*').ljust(64,"\0"),64,count/128]
+        @prompt_dispatches << [prompt_kernel('qwen4_hc_wmma'),encode_dispatch(params),64,count/128]
         return
       end
       if first.zero? && count >= 64
@@ -335,9 +335,9 @@ module Citron
             # does not depend on where the graph groups begin.
             residual,norm,normalized,qx,eps = params
             combined = [residual,0,0,0,norm,normalized,qx,eps,0]
-            @prompt_dispatches << [prompt_kernel('qwen4_combine_norm'),combined.pack('L*').ljust(64,"\0"),4,count]
+            @prompt_dispatches << [prompt_kernel('qwen4_combine_norm'),encode_dispatch(combined),4,count]
           else
-            @prompt_dispatches << [prompt_kernel('qwen4_norm_prepare'),params.pack('L*').ljust(64,"\0"),groups,count]
+            @prompt_dispatches << [prompt_kernel('qwen4_norm_prepare'),encode_dispatch(params),groups,count]
           end
           return
         end
@@ -347,12 +347,12 @@ module Citron
         params = [*args[1,4],groups]
         wide = count >= 64 && (groups % 8).zero?
         shader = wide ? 'qwen4_router8_prompt' : 'qwen4_router_prompt'
-        @prompt_dispatches << [prompt_kernel(shader),params.pack('L*').ljust(64,"\0"),wide ? groups/8 : groups,count/8]
+        @prompt_dispatches << [prompt_kernel(shader),encode_dispatch(params),wide ? groups/8 : groups,count/8]
         return
       end
       if kernel.zero? && args.first == 29 && args[13].zero? && first.zero? && count >= 32 && count % 4 == 0
         params = args[1,8]+[count]
-        @prompt_dispatches << [prompt_kernel('qwen4_pool_prompt'),params.pack('L*').ljust(64,"\0"),count/4,1]
+        @prompt_dispatches << [prompt_kernel('qwen4_pool_prompt'),encode_dispatch(params),count/4,1]
         return
       end
       if kernel.zero? && args.first == 30 && @pool_score_grids.key?(args[3])
@@ -369,12 +369,12 @@ module Citron
             _,query,pooled,_,position,keep = score_args
             params = [query+start*512,pooled,scores,position+start,keep,@strides.fetch(scores),n]
             shader,rows = n >= 32 ? ['qwen4_scores_matrix',16] : ['qwen4_scores_short',8]
-            @prompt_dispatches << [prompt_kernel(shader),params.pack('L*').ljust(64,"\0"),256,(n+rows-1)/rows]
+            @prompt_dispatches << [prompt_kernel(shader),encode_dispatch(params),256,(n+rows-1)/rows]
           else
             super(0,score_groups,score_args,start,n)
           end
           params = [scores,args[2],args[3],args[4],args[5],@strides.fetch(scores),start]
-          @prompt_dispatches << [prompt_kernel('qwen4_cutoff_prompt'),params.pack('L*').ljust(64,"\0"),n,1]
+          @prompt_dispatches << [prompt_kernel('qwen4_cutoff_prompt'),encode_dispatch(params),n,1]
         end
         return
       end
@@ -391,7 +391,7 @@ module Citron
       if repeats == 8 && @batch >= 512
         # Independent tokens supply enough work to finish each K/V head in one group.
         params = [q,k,v,merge[3],last,selected,merge[2],heads,kvheads,@strides.fetch(selected)]
-        @prompt_dispatches << [prompt_kernel('qwen4_sparse_gated'),params.pack('L*').ljust(64,"\0"),[1,kvheads],@batch]
+        @prompt_dispatches << [prompt_kernel('qwen4_sparse_gated'),encode_dispatch(params),[1,kvheads],@batch]
         return
       end
       if repeats == 8 && @batch >= 64
@@ -401,9 +401,9 @@ module Citron
         (0...@batch).step(slots) do |first|
           count = [slots,@batch-first].min
           params = [q,k,v,scratch,last,selected,splits,heads,kvheads,@strides.fetch(selected),stride,first]
-          @prompt_dispatches << [prompt_kernel('qwen4_sparse_matrix'),params.pack('L*').ljust(64,"\0"),[splits,kvheads],count]
+          @prompt_dispatches << [prompt_kernel('qwen4_sparse_matrix'),encode_dispatch(params),[splits,kvheads],count]
           final = [scratch,merge[2],merge[3],last,stride,first,heads,splits]
-          @prompt_dispatches << [prompt_kernel('qwen4_sparse_matrix_end'),final.pack('L*').ljust(64,"\0"),heads,count]
+          @prompt_dispatches << [prompt_kernel('qwen4_sparse_matrix_end'),encode_dispatch(final),heads,count]
         end
         return
       end
@@ -413,11 +413,11 @@ module Citron
       (0...@batch).step(slots) do |first|
         count = [slots,@batch-first].min
         params = [q,k,scratch,last,selected,tiles,heads,kvheads,repeats,@strides.fetch(selected),stride,first]
-        @prompt_dispatches << [prompt_kernel('qwen4_sparse_qk'),params.pack('L*').ljust(64,"\0"),[tiles,heads/8],count]
+        @prompt_dispatches << [prompt_kernel('qwen4_sparse_qk'),encode_dispatch(params),[tiles,heads/8],count]
         params[1] = v
-        @prompt_dispatches << [prompt_kernel('qwen4_sparse_value'),params.pack('L*').ljust(64,"\0"),[4,heads/4],count]
+        @prompt_dispatches << [prompt_kernel('qwen4_sparse_value'),encode_dispatch(params),[4,heads/4],count]
         final = [scratch+factors,merge[2],merge[3],stride,first,heads]
-        @prompt_dispatches << [prompt_kernel('qwen4_sparse_end'),final.pack('L*').ljust(64,"\0"),heads,count]
+        @prompt_dispatches << [prompt_kernel('qwen4_sparse_end'),encode_dispatch(final),heads,count]
       end
     end
 
@@ -563,7 +563,7 @@ module Citron
           params = params.map { |word| resolve.call(word) }.fill(0,params.size...16)
           if rows > 1 && kernel >= KERNELS.size
             # Verification rows: y rows of workgroups (default one per row).
-            result << [:direct,nil,[kernel,params.pack('L16'),groups,y || rows]]
+            result << [:direct,nil,[kernel,encode_dispatch(params),groups,y || rows]]
           else
             result << [kernel,groups,params]
           end
@@ -592,7 +592,7 @@ module Citron
     def schedule_projection(kernel, groups, args)
       if @short_kernels.key?(kernel)
         grid = groups.is_a?(Array) ? groups : [groups,@batch]
-        @prompt_dispatches << [kernel,args.pack('L16'),*grid]
+        @prompt_dispatches << [kernel,encode_dispatch(args),*grid]
         return
       end
       unless groups.is_a?(Array)
@@ -602,49 +602,49 @@ module Citron
           tile = prompt_kernel('qwen4_verify_partial',[first,second])
           params = args.dup
           params[14] = @batch
-          @prompt_dispatches << [tile,params.pack('L16'),groups,1]
+          @prompt_dispatches << [tile,encode_dispatch(params),groups,1]
           return
         end
         if [2,4].include?(@batch)
           tile = prompt_kernel("qwen4_verify#{@batch}",[first,second])
-          @prompt_dispatches << [tile,args.pack('L16'),groups,1]
+          @prompt_dispatches << [tile,encode_dispatch(args),groups,1]
           return
         end
         return super if (first & LANGFIX_HEAD) != 0
         if packed_mixer_width?(@batch) && (low_q = @mixer_down_q8[args[2]])
           params = [args[1], args[4], low_q, args[2]]
-          @prompt_dispatches << [prompt_kernel('qwen4_mixer_down'), params.pack('L*').ljust(64,"\0"), 9, @batch/8]
+          @prompt_dispatches << [prompt_kernel('qwen4_mixer_down'), encode_dispatch(params), 9, @batch/8]
           return
         end
         # The hyperconnection has 256 low-rank channels and four injection gates.
         if (@batch%64).zero? && first==TILES.fetch('Q8_0').first &&
            second.zero? && args[3]==8192 && args[9]==260
-          @prompt_dispatches << [prompt_kernel('qwen4_small_wmma'),args.pack('L16'),4,@batch/64]
+          @prompt_dispatches << [prompt_kernel('qwen4_small_wmma'),encode_dispatch(args),4,@batch/64]
           tail = args.dup
           tail[10] = 256
-          @prompt_dispatches << [prompt_kernel('qwen4_projection_prompt',[first,second]),tail.pack('L16'),1,@batch/16]
+          @prompt_dispatches << [prompt_kernel('qwen4_projection_prompt',[first,second]),encode_dispatch(tail),1,@batch/16]
           return
         end
         if (@batch%128).zero? && (first & 255) == TILES.fetch('Q8_0').first &&
            second.zero? && args[9]>=2048 && (args[9]%128).zero? && (args[3]%64).zero?
           tile = @prefill_backbone
           shader = @prefill_wmma.fetch(:dense)
-          @prompt_dispatches << [prompt_kernel(shader),args.pack('L16'),args[9]/tile,@batch/tile]
+          @prompt_dispatches << [prompt_kernel(shader),encode_dispatch(args),args[9]/tile,@batch/tile]
           return
         end
         if (@batch % 128).zero? && second.zero? && BACKBONE_MATRIX_FORMATS.include?(first) &&
            [2048, 4096].include?(args[3]) && args[9] >= 2048 && (args[9] % 128).zero?
           tile = @prefill_backbone
           shader = @prefill_wmma.fetch(:backbone)
-          @prompt_dispatches << [prompt_kernel(shader,[first,second]),args.pack('L16'),args[9]/tile,@batch/tile]
+          @prompt_dispatches << [prompt_kernel(shader,[first,second]),encode_dispatch(args),args[9]/tile,@batch/tile]
           return
         end
         if @batch >= 64 && first == HALF_PLANES && second.zero?
           transpose = prompt_kernel('qwen4_transpose_input')
-          address = [args[0]].pack('L').ljust(64,"\0")
+          address = encode_dispatch([args[0]])
           grid_x,grid_y = PrefillPolicy.transpose_grid(@batch,args[3])
           @prompt_dispatches << [transpose,address,grid_x,grid_y]
-          @prompt_dispatches << [prompt_kernel('qwen4_half_planes_prompt'),args.pack('L16'),args[9]/16,@batch/8]
+          @prompt_dispatches << [prompt_kernel('qwen4_half_planes_prompt'),encode_dispatch(args),args[9]/16,@batch/8]
           @prompt_dispatches << [transpose,address,grid_x,grid_y]
           return
         end
@@ -654,7 +654,7 @@ module Citron
                    when TILES.fetch('Q8_0').first then 'qwen4_q8_matrix_prompt' if @shared_scratch
                    end
           if shader
-            @prompt_dispatches << [prompt_kernel(shader),args.pack('L16'),args[9]/64,@batch/64]
+            @prompt_dispatches << [prompt_kernel(shader),encode_dispatch(args),args[9]/64,@batch/64]
             return
           end
         end
@@ -668,7 +668,7 @@ module Citron
           if panel
             blocks,rows,tokens = panel
             projection = prompt_kernel("qwen4_panel#{blocks}_prompt",[first,second])
-            @prompt_dispatches << [projection,args.pack('L16'),(groups+rows-1)/rows,@batch/tokens]
+            @prompt_dispatches << [projection,encode_dispatch(args),(groups+rows-1)/rows,@batch/tokens]
             return
           end
         end
@@ -677,7 +677,7 @@ module Citron
           wide = args[3] >= 1024 && args[9] >= 512
           shader = wide ? 'qwen4_projection32_prompt' : 'qwen4_projection_prompt'
           projection = prompt_kernel(shader, [first,second])
-          @prompt_dispatches << [projection,args.pack('L16'),(groups+1)/2,@batch/(wide ? 32 : 16)]
+          @prompt_dispatches << [projection,encode_dispatch(args),(groups+1)/2,@batch/(wide ? 32 : 16)]
           return
         end
         return super
@@ -694,7 +694,7 @@ module Citron
         if args[13].zero? || @previous_order != order
           sort = segmented ? [38,args[10],@expert_order,jobs,64,segments] :
                              [37,args[10],@expert_order,jobs,@expert_tile,@ordered_jobs]
-          @prompt_dispatches << [0,sort.pack('L*').ljust(64,"\0"),1,1]
+          @prompt_dispatches << [0,encode_dispatch(sort),1,1]
           @previous_order = order
         end
         if segmented
@@ -704,11 +704,11 @@ module Citron
             args[6] = @routed_quant.fetch(args[2]) unless second.zero?
             shader = @prefill_wmma.fetch(:routed)
             projection = prompt_kernel(shader,[first,second])
-            @prompt_dispatches << [projection,args.pack('L16'),args[9]/64,segments]
+            @prompt_dispatches << [projection,encode_dispatch(args),args[9]/64,segments]
             return
           end
           projection = prompt_kernel('qwen4_segment_prompt',[first,second])
-          @prompt_dispatches << [projection,args.pack('L16'),groups.first/2,segments]
+          @prompt_dispatches << [projection,encode_dispatch(args),groups.first/2,segments]
           return
         end
         shader = @expert_tile == 1 ? 'qwen4_expert_prompt' : "qwen4_expert_tile#{@expert_tile}"
@@ -722,11 +722,11 @@ module Citron
         args = args.dup
         args[15] = @expert_order
         if @expert_tile > 1
-          @prompt_dispatches << [kernel,args.pack('L16'),groups_x,@ordered_jobs/@expert_tile]
+          @prompt_dispatches << [kernel,encode_dispatch(args),groups_x,@ordered_jobs/@expert_tile]
           return
         end
       end
-      @prompt_dispatches << [kernel, args.pack('L16'), groups, @batch]
+      @prompt_dispatches << [kernel, encode_dispatch(args), groups, @batch]
     end
 
     def write_attention_cache(vec,blocks,dim)

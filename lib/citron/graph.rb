@@ -1,6 +1,8 @@
 require_relative 'compute'
 require_relative 'weights'
 require_relative 'graph_prefill'
+require_relative 'sparse_kv'
+require_relative 'parameter_layout'
 
 module Citron
   # Single-sequence text decode. Each instance records a consecutive group of layers.
@@ -17,7 +19,9 @@ module Citron
       @batch = batch
       @strides = {}
       @temporary = {}
-      @next_temporary = TEMP_BASE
+      @parameter_layout = ParameterLayout.new(batch >= 8192)
+      @temporary_base = @parameter_layout.temporary_base
+      @next_temporary = @temporary_base
       @partial_slots = {}
       @matrix_partials = {}
       @tables = File.binread(File.expand_path('../../build/iq-tables.bin', __dir__))
@@ -49,6 +53,24 @@ module Citron
 
     def arena_bytes = @storage_bytes || @words * 4
     def resident_arena_bytes = @owner ? 0 : arena_bytes
+
+    def allocated_kv_bytes
+      @kv_layout.sum { |_,stride,ratio| ((@capacity+ratio-1)/ratio)*stride*4 }
+    end
+
+    def eligible_host_kv_ranges(env = ENV)
+      SparseKV.ranges(@kv_layout,@capacity,arena_bytes,env:env)
+    end
+
+    def select_host_kv_ranges!(ranges)
+      @selected_host_kv_ranges = ranges.map(&:freeze).freeze
+    end
+
+    def host_kv_ranges
+      @selected_host_kv_ranges || eligible_host_kv_ranges
+    end
+
+    def host_kv_bytes = host_kv_ranges.sum(&:last)
 
     def resident_weight_bytes
       return 0 if @owner
@@ -121,7 +143,16 @@ module Citron
         arena[@table_offset*4, @tables.bytesize] = @tables
         @zero.each { |offset, n| arena[offset * 4, n * 4] = "\0" * (n * 4) }
         if resident
-          Compute.check(@owner ? Compute.upload_region(ctx,@owner.ctx,@region_start*4) : Compute.upload(ctx))
+          host_ranges = host_kv_ranges
+          status = if @owner
+                     raise ArgumentError, 'host K/V backing does not support shared-owner graphs' unless host_ranges.empty?
+                     Compute.upload_region(ctx,@owner.ctx,@region_start*4)
+                   elsif host_ranges.empty?
+                     Compute.upload(ctx)
+                   else
+                     Compute.upload_sparse(ctx,host_ranges.flatten.pack('Q*'))
+                   end
+          Compute.check(status,'upload resident arena')
           ranges = [[@position,@batch]] + extra_inputs.map { |addr,n| [addr,n*@batch] }
           ranges << [@input,input_width*@batch] unless previous
           ranges << [@output,@output_size*@batch] if readback
@@ -274,7 +305,8 @@ module Citron
         offset = @next_temporary
         @temporary[offset] = words * rows
         @next_temporary += words * rows
-        raise RangeError, 'temporary layout exceeds uint32' if @next_temporary >= 2**32
+        limit = @parameter_layout.wide? ? 2**64 : 2**32
+        raise RangeError, 'temporary layout exceeds uint32' if @next_temporary >= limit
       else
         offset = reserve(words * rows)
       end

@@ -1,5 +1,6 @@
 #include "bindings.h"
 #include "compute.h"
+#include <string.h>
 
 typedef struct Context {
     Compute *gpu;
@@ -135,6 +136,20 @@ static VALUE run_target(VALUE self, VALUE array, VALUE count, VALUE head, VALUE 
     int status = citron_run_target(items, n, NUM2INT(head), NUM2UINT(mode), NUM2INT(restore), NUM2INT(checkpoint));
     RB_ALLOCV_END(storage);
     return INT2NUM(status);
+}
+
+static VALUE r_upload_sparse(VALUE self, VALUE ctx, VALUE packed) {
+    Check_Type(packed, T_STRING);
+    long bytes=RSTRING_LEN(packed);
+    if (bytes<=0 || bytes%16 || bytes/16>CITRON_KV_MAX_RANGES)
+        rb_raise(rb_eArgError,"invalid sparse K/V range list");
+    CitronKVRange ranges[CITRON_KV_MAX_RANGES];
+    uint32_t n=(uint32_t)(bytes/16);
+    for (uint32_t i=0;i<n;i++) {
+        memcpy(&ranges[i].start,RSTRING_PTR(packed)+16*i,8);
+        memcpy(&ranges[i].size,RSTRING_PTR(packed)+16*i+8,8);
+    }
+    return INT2NUM(citron_upload_sparse(gpu(ctx),ranges,n));
 }
 
 static VALUE r_workspace_masks(VALUE self, VALUE ctx, VALUE private_mask, VALUE shared_mask) {
@@ -296,6 +311,7 @@ void citron_init_compute(VALUE citron) {
     rb_define_singleton_method(mod, "host_table_offset", r_host_table_offset, 1);
     rb_define_singleton_method(mod, "upload_region", r_upload_region, 3);
     rb_define_singleton_method(mod, "upload", r_upload, 1);
+    rb_define_singleton_method(mod, "upload_sparse", r_upload_sparse, 2);
     rb_define_singleton_method(mod, "finish", r_finish, 1);
     rb_define_singleton_method(mod, "run", r_run, 1);
     rb_define_singleton_method(mod, "begin_prompt", r_begin_prompt, 1);

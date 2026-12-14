@@ -96,7 +96,7 @@ module Citron
         chain = active.map { |_,ctx,_| ctx }
         gib = 1024.0**3
         warn 'target device arenas %.3f GiB including %.3f GiB of weights, host transfers %.2f MiB' %
-          [(graphs.sum(&:resident_arena_bytes)+graphs.first.workspace_bytes.to_i)/gib,graphs.sum(&:resident_weight_bytes)/gib,
+          [(plan.target-plan.host_kv+plan.workspace)/gib,plan.weights/gib,
            active.sum { |_,_,arena| arena.bytesize } / 1024.0**2]
         ready = clock
         warn 'ready after %.3f s, %d prompt tokens, batch %d, context %d' % [ready-start, ids.size, batch, capacity]
