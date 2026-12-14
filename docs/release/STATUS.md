@@ -2,7 +2,7 @@
 
 **BLOCKED — 0.1.0-beta.1 candidate; no tag or published release.**
 
-Current candidate commits: `e47abc5d0baaa223a736b992d1cdb21a2edbafd6` + `db0b0b6` (acceptance-driver fix); the validation report commit follows.
+Current candidate: `29c2a95` (engine base `e47abc5d0baaa223a736b992d1cdb21a2edbafd6`, plus acceptance-driver and validation commits).
 
 The clean public snapshot passed portable and native CI, and the 2026-12-14 physical acceptance run passed the ordinary 16K/32K/64K and 22K/4096 gates with 256/4096-token outputs, a 512 MiB guard and no headroom failures. API smoke/monitoring passed for all three profiles and a 786-request / 1801 s soak completed with constant VRAM/GTT. The blocker is correctness evidence: the historical CPU-reference 21/23 top-1 result reproduces in count on a regenerated fixture (21/23), with both mismatches in flat/near-tie distributions, but the exact historical fixture/logits are not in the public tree. Under the strict beta gate this remains an unresolved cross-reference item and blocks publication.
 

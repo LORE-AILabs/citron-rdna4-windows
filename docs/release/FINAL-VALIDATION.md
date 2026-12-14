@@ -1,7 +1,7 @@
 # Citron-RDNA4 — final validation (0.1.0-beta.1)
 
 Status: **BLOCKED for publication pending R2 closure** (see Remaining activities).
-Repository: `https://github.com/tmasabari/citron-rdna4` @ `e47abc5d0baaa223a736b992d1cdb21a2edbafd6` (+ acceptance-driver fix `db0b0b6`)
+Repository: `https://github.com/tmasabari/citron-rdna4` @ `29c2a95` (engine base `e47abc5d0baaa223a736b992d1cdb21a2edbafd6` plus acceptance-driver and validation commits)
 Date: 2026-12-14 (IST)
 
 ## Executive summary
@@ -24,7 +24,7 @@ Date: 2026-12-14 (IST)
 | F — Memory/long context | Guard, partial allocation, growth, eviction, 128K guarded | Guarded 16–64K runs; 128K remains P2/experimental | PASS for beta scope | Peak VRAM 14,438–14,799 MiB; >786 MiB headroom; no 128K claim |
 | G — Comparative benchmarking | Citron vs Strata INT8/Q4_0 vs upstream XTX | Current Citron measurements; Strata/XTX historical only | PARTIAL | No matched Strata run; XTX not rerun (unavailable) |
 | H — API/integration | Endpoints, SSE, cache, isolation, monitoring, llama-swap, 30-min soak | API smoke/monitoring all profiles; 786-request / 1801 s soak | PASS | smoke/monitoring JSONs; soak.jsonl |
-| I — Security/privacy | Source/docs/config/git/artifact audit | Public tree/history guards, manual review, secret scan where practical | PASS | 226 tracked files; history guard passes; noreply metadata |
+| I — Security/privacy | Source/docs/config/git/artifact audit | Public tree/history guards, manual review, secret scan where practical | PASS | 227 tracked files; history guard passes; noreply metadata |
 | J — Documentation | Update docs, benchmark tables, links, status | This report; STATUS/BETA/README alignment | PASS / pending final edit | docs/release/FINAL-VALIDATION.md |
 | K — Final regression/release | Clean rebuild, tests, physical acceptance, API/soak, privacy, commit/push, CI | Rebuild + tests + acceptance + soak; commit/push pending | PASS for R0–R1/R3–R5; R2/R6 blocked | see Release report |
 
