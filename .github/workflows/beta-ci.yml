@@ -1,0 +1,44 @@
+name: Beta candidate CI
+on:
+  push:
+    branches: [main, beta-0.1.0]
+  pull_request:
+    branches: [main, beta-0.1.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y ruby ruby-minitest rake build-essential
+      - run: rake policy_test
+      - run: ruby diagnostics/check-public-tree.rb
+      - run: ruby diagnostics/check-public-history.rb
+      - run: |
+          bash -n deployment/rx9070/serve-ordinary.sh
+          bash -n diagnostics/beta-acceptance.sh
+          ruby -c diagnostics/beta-api-smoke.rb
+          ruby -c diagnostics/beta-soak.rb
+  native:
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 45
+    steps:
+      - run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git git-lfs ruby ruby-dev ruby-minitest ruby-webrick rake build-essential cmake libvulkan-dev glslc spirv-tools unzip ca-certificates
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: recursive
+          lfs: true
+          persist-credentials: false
+      - name: Register only the checked-out workspace and submodule paths
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/deps/llama.cpp"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/deps/qwen4-langfix"
+      - run: git submodule status --recursive && ruby -v && glslc --version
+      - run: JOBS=4 rake release_check

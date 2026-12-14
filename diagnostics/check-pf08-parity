@@ -1,0 +1,119 @@
+#!/usr/bin/env ruby
+require 'digest'
+require 'optparse'
+require_relative '../lib/citron/qwen4_verifier'
+require_relative '../lib/citron/draft_graph'
+
+# Same resident verifier and same checkpoint for scalar and committed tails.
+# Use real device feature buffers and the actual DFlash2 injection path.
+$stdout.sync = true
+gpu = nil
+capacity = 32768
+batch = 4096
+prefixes = [0,3,2045]
+lengths = [8,9,15,16,17,23,24,28,31]
+parser = OptionParser.new do |o|
+  o.banner = "Usage: #{$0} [--gpu N] [--context-size N] [--prefill-batch N] [--prefix N,N] [--lengths N,N] MODEL.gguf DRAFT.gguf PROMPT.txt"
+  o.on('--gpu N',Integer) { |v| gpu = v }
+  o.on('--context-size N',Integer) { |v| capacity = v }
+  o.on('--prefill-batch N',Integer) { |v| batch = v }
+  o.on('--prefix N,N',Array) { |v| prefixes = v.map { |n| Integer(n,10) } }
+  o.on('--lengths N,N',Array) { |v| lengths = v.map { |n| Integer(n,10) } }
+end
+parser.parse!
+abort parser.to_s unless ARGV.size == 3 && (!gpu || gpu>=0) && batch>=4096 && !prefixes.empty? && !lengths.empty? &&
+  prefixes.all? { |n| n>=0 } && lengths.all? { |n| n.between?(8,31) } && prefixes.max+lengths.max+8<=capacity
+ENV['CITRON_PREFILL_SHORT_TAILS'] = '1'
+ENV['CITRON_PREFILL_REUSABLE_TAILS'] = '1'
+ENV['CITRON_RDNA4_DELTA_PARITY'] = '1'
+abort 'disable CITRON_REPLAY for strict parity' if ENV.key?('CITRON_REPLAY')
+model_path,draft_path,prompt_path = ARGV
+model = Citron::GGUF.new(model_path)
+draft = Citron::DraftGraph.new(draft_path,8,target:model)
+vocab = Citron::Vocab.open(model_path)
+begin
+  fixture = Citron::Vocab.tokens(vocab,File.binread(prompt_path))
+ensure
+  Citron::Vocab.close(vocab)
+end
+abort 'empty token fixture' if fixture.empty?
+needed = prefixes.max+lengths.max+1
+puts "fixture=#{fixture.size} tokens; #{needed>fixture.size ? 'cyclic extension' : 'original token sequence'}; prefixes=#{prefixes.inspect} tails=#{lengths.inspect}"
+ids = fixture.cycle.take(needed)
+sha = ->(data) { Digest::SHA256.hexdigest(data) }
+clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+lifetime = Citron::Compute::Lifetime.new
+failures = 0
+cases = 0
+begin
+  Citron::Qwen4Verifier.open(model,capacity,gpu_index:gpu,batch:batch,prompt_tokens:nil,split_ffn:false,
+    candidates:1,sampling:Citron::Sampling.new(temperature:0),taps:draft.taps,device_features:true,audit_taps:true,
+    lifetime:lifetime,draft_arena_bytes:draft.device_arena_bytes,draft_host_bytes:draft.host_selector_bytes) do |target|
+    draft.run(buffers:target.draft_buffers,lifetime:lifetime) do |d|
+      prefixes.each do |prefix|
+        target.rewind(0,nil)
+        d.rewind(nil)
+        target.prefill(ids.first(prefix)) do |pos,n|
+          Citron::PrefillPolicy.draft_chunks(pos,n,prefix).each { |at,count,source| d.inject(at,count,source_row:source) }
+        end
+        checkpoint = target.snapshot
+        draft_checkpoint = d.snapshot
+        lengths.each do |length|
+          tail = ids.slice(prefix,length)
+          probe = ids.fetch(prefix+length)
+          capture = lambda do |scalar|
+            target.rewind(prefix,checkpoint)
+            d.rewind(draft_checkpoint)
+            features = []
+            widths = []
+            consume = lambda do |pos,n|
+              widths << n
+              bytes = target.features(n)
+              n.times { |i| features << sha.call(bytes.byteslice(i*40960,40960)) }
+              d.inject(pos,n)
+            end
+            start = clock.call
+            if scalar
+              tail.each { |id| target.prefill([id],&consume) }
+            else
+              target.prefill(tail,&consume)
+            end
+            elapsed = clock.call-start
+            abort 'target position/history mismatch' unless target.position==prefix+length && target.tokens==ids.first(prefix+length)
+            state,history = target.snapshot
+            first,next_pos,draft_state = d.snapshot
+            abort 'drafter position mismatch' unless next_pos==target.position
+            result = {features:features,recurrent:state.map(&sha),ple:history,
+              kv:target.transfer_kv(target.position).map(&sha),draft:[first,next_pos,draft_state.map(&sha)],
+              forecast:sha.call(d.lattice(target.position,probe))}
+            result[:candidates] = sha.call(target.step(probe))
+            result[:logits] = sha.call(target.audit_logits)
+            [result,widths,elapsed]
+          end
+          expected,_,scalar_time = capture.call(true)
+          actual,widths,committed_time = capture.call(false)
+          wanted = [8]*(length/8)+[1]*(length%8)
+          abort "incorrect committed schedule: #{widths.inspect}" unless widths==wanted
+          different = expected.keys.reject { |key| expected[key]==actual[key] }
+          cases += 1
+          if different.empty?
+            puts "prefix=#{prefix} tail=#{length} widths=#{widths.inspect}: exact parity (audit wall %.3f / %.3f s)" % [scalar_time,committed_time]
+          else
+            failures += 1
+            warn "prefix=#{prefix} tail=#{length}: DIFFER #{different.join(', ')}"
+            different.each do |key|
+              warn "  #{key}: scalar=#{sha.call(Marshal.dump(expected[key]))} committed=#{sha.call(Marshal.dump(actual[key]))}"
+              if key==:features || key==:recurrent || key==:kv
+                warn "  first different #{key} index=#{expected[key].zip(actual[key]).index { |a,b| a!=b }}"
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+ensure
+  lifetime.close
+end
+abort "PF08 strict parity failed: #{failures}/#{cases} cases" unless failures.zero?
+puts "PF08 strict parity passed: #{cases}/#{cases} cases (target state/KV, all five taps, draft ring/forecast, candidates/full logits)"

@@ -1,0 +1,9 @@
+{
+  "cached_preencoded": 32,
+  "cached_parked": 32,
+  "cached_other": 0,
+  "cached_after_cancel": 32,
+  "resume_seconds": 3.382,
+  "stop_and_sse_parity": true,
+  "speculation": null
+}

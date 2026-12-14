@@ -1,0 +1,17 @@
+/build/
+
+# Local runtime state, secrets and model files (never commit)
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+*.gguf
+*.safetensors
+*.pt
+*.log
+*.pid
+*.sock
+*.pem
+*.key
+/dist/

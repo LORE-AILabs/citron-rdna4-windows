@@ -1,0 +1,39 @@
+require 'minitest/autorun'
+require 'json'
+require 'open3'
+require 'rbconfig'
+
+class BenchmarkMatrixTest < Minitest::Test
+  SCRIPT = File.expand_path('../diagnostics/rx9070-matrix.rb',__dir__)
+  def plan(*options)
+    Open3.capture3(RbConfig.ruby,SCRIPT,'--model','/tmp/model.gguf','--draft','/tmp/draft.gguf',
+                   '--prompt','/tmp/prompt.txt','--gpu','1','--dry-run',*options)
+  end
+
+  def test_default_matrix
+    out,err,status = plan
+    assert status.success?,err
+    cases = JSON.parse(out)
+    assert_equal 36,cases.size
+    assert_equal 9,cases.count { |c| c['mode']=='ordinary' }
+    assert_equal 9,cases.count { |c| c['width']==8 }
+    assert cases.all? { |c| c['args'].include?('--gpu') && c['args'].include?('--vram') }
+  end
+
+  def test_explicit_adaptive_policy
+    out,err,status = plan('--contexts','32768','--batches','4096','--widths','4','--no-adaptive')
+    assert status.success?,err
+    cases = JSON.parse(out)
+    assert_equal 2,cases.size
+    assert cases.last['args'].include?('--no-dflash2-adaptive')
+    refute cases.first['args'].include?('--no-dflash2-adaptive')
+    _,_,status = plan('--adaptive','--temperature','0.7')
+    refute status.success?
+  end
+
+  def test_invalid_batch_rejected
+    _,err,status = plan('--batches','33')
+    refute status.success?
+    assert_match(/unsupported prefill batch/,err)
+  end
+end

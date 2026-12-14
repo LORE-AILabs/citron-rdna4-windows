@@ -1,0 +1,7 @@
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+citron: using AMD Radeon RX 9070 (RADV GFX1201) (vendor 1002 device 7550, driver 109060100, API 1.4.354); subgroup 32..64 wave32=1 coopmat fp16 16x16x16->f32=1 int8 16x16x16->int32=1 sb16=1
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+citron: using AMD Radeon RX 9070 (RADV GFX1201) (vendor 1002 device 7550, driver 109060100, API 1.4.354); subgroup 32..64 wave32=1 coopmat fp16 16x16x16->f32=1 int8 16x16x16->int32=1 sb16=1
+split attention matched FP32 within 9.21525e-05 across 36864 outputs at nine selection lengths
+gated attention matched FP32 within 9.21525e-05 across 36864 outputs at nine selection lengths
+pooled indexer matrix scores matched FP32 within 3.8147e-06 across the selection boundary

@@ -1,0 +1,17 @@
+[ 11%] Built target ggml-base
+[ 32%] Built target ggml-cpu
+[ 36%] Built target ggml
+[ 90%] Built target llama
+[100%] Built target citron_native
+GPU policy: 27 assertions passed
+3 runs, 13 assertions, 0 failures, 0 errors, 0 skips
+1 runs, 50 assertions, 0 failures, 0 errors, 0 skips
+2 runs, 15 assertions, 0 failures, 0 errors, 0 skips
+3 runs, 13 assertions, 0 failures, 0 errors, 0 skips
+3 runs, 23 assertions, 0 failures, 0 errors, 0 skips
+6 runs, 28 assertions, 0 failures, 0 errors, 0 skips
+2 runs, 8 assertions, 0 failures, 0 errors, 0 skips
+5 runs, 48 assertions, 0 failures, 0 errors, 0 skips
+11 runs, 61 assertions, 0 failures, 0 errors, 0 skips
+3 runs, 22 assertions, 0 failures, 0 errors, 0 skips
+3 runs, 7 assertions, 0 failures, 0 errors, 0 skips

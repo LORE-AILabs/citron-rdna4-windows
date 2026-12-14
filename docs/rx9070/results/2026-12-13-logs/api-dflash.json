@@ -1,0 +1,21 @@
+{
+  "cached_preencoded": 32,
+  "cached_parked": 32,
+  "cached_other": 0,
+  "cached_after_cancel": 32,
+  "resume_seconds": 4.028,
+  "stop_and_sse_parity": true,
+  "speculation": {
+    "rounds": 3,
+    "emitted": 17,
+    "proposed": 21,
+    "accepted": 16,
+    "acceptance": 0.7619047619047619,
+    "emitted_per_round": 5.333333333333333,
+    "phase_ms": {
+      "inject_and_draft": 7.588566004415043,
+      "verify": 72.98891598475166,
+      "commit": 0.04247897595632821
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Run with -listen 127.0.0.1:8090. Export CITRON_ROOT, CITRON_MODEL and CITRON_GPU first.
+healthCheckTimeout: 120
+models:
+  citron-rx9070-16k:
+    cmd: '"${env.CITRON_ROOT}/deployment/rx9070/serve-ordinary.sh" 16384 32 ${PORT}'
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    useModelName: qwen4-35b-a3b-rdna4
+  citron-rx9070-32k:
+    cmd: '"${env.CITRON_ROOT}/deployment/rx9070/serve-ordinary.sh" 32768 4096 ${PORT}'
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    useModelName: qwen4-35b-a3b-rdna4
+  citron-rx9070-64k:
+    cmd: '"${env.CITRON_ROOT}/deployment/rx9070/serve-ordinary.sh" 65536 4096 ${PORT}'
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    useModelName: qwen4-35b-a3b-rdna4
+routing:
+  router:
+    use: group
+    settings:
+      groups:
+        rx9070:
+          swap: true
+          exclusive: true
+          members: [citron-rx9070-16k, citron-rx9070-32k, citron-rx9070-64k]

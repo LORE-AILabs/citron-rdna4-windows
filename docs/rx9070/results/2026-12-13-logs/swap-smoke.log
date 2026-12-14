@@ -1,0 +1,11 @@
+config is valid: 4 model(s), 0 peer(s)
+Testing citron-rx9070-16k
+citron-rx9070-16k: passed
+Testing citron-rx9070-32k
+citron-rx9070-32k: passed
+Testing citron-rx9070-64k
+citron-rx9070-64k: passed
+Testing citron-rx9070-128k
+citron-rx9070-128k: passed
+Testing citron-rx9070-16k
+citron-rx9070-16k: passed

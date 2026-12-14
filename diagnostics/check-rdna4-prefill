@@ -1,0 +1,132 @@
+#!/usr/bin/env ruby
+# Compare candidate kernels against the existing FP16 WMMA implementation.
+# No model conversion or new weights. Run on the target Vulkan device.
+require 'optparse'
+require_relative '../lib/citron/qwen4'
+
+gpu = nil
+parser = OptionParser.new do |o|
+  o.banner = "Usage: #{$0} [--gpu INDEX] MODEL.gguf"
+  o.on('--gpu INDEX',Integer) { |v| gpu = v }
+end
+parser.parse!
+abort parser.to_s unless ARGV.size==1 && (!gpu || gpu>=0)
+model = Citron::GGUF.new(ARGV.first)
+abort 'expected a qwen4exp checkpoint' unless model.metadata['general.architecture']=='qwen4exp'
+vk,weights = Citron::Compute,Citron::Weights
+build = File.expand_path('../build',__dir__)
+tables = File.binread(File.join(build,'iq-tables.bin'))
+rng = Random.new(42)
+checks = 0
+input_rows = lambda do |tokens,cols|
+  Array.new(tokens*cols/32) do |i|
+    codes = rng.bytes(32)
+    [i<cols/32 ? 0.0 : rng.rand*0.02].pack('e')+codes+[codes.unpack('c*').sum].pack('l')
+  end.join
+end
+read_weights = lambda do |tensor,rows|
+  bytes = rows*weights.row_size(tensor)
+  raw = File.open(model.path,'rb') { |io| io.pread(bytes,tensor.offset) }
+  abort "short weight read: #{tensor.name}" unless raw&.bytesize==bytes
+  raw
+end
+params = ->(*args) { args.pack('L*').ljust(64,"\0") }
+backbone = model.tensors.values.select do |t|
+  t.name.start_with?('blk.') && t.dims.size==2 && [2048,4096].include?(t.dims.first) && t.dims.last>=128 &&
+    (t.type=='Q8_0' || Citron::Qwen4::BACKBONE_MATRIX_FORMATS.include?(Citron::Qwen4::TILES.dig(t.type,0)))
+end
+backbone.uniq { |t| [t.type,t.dims.first] }.each do |t|
+  cols = t.dims.first
+  rows = tokens = 128
+  raw = read_weights.call(t,rows)
+  weight = tables.bytesize/4
+  qx = weight+raw.bytesize/4
+  reference = qx+tokens*cols/32*10
+  candidate = reference+rows*tokens
+  shader = t.type=='Q8_0' ? 'qwen4_dense_wmma' : 'qwen4_backbone_wmma'
+  vk.open((candidate+rows*tokens)*4,File.join(build,'prepare.spv'),gpu_index:gpu) do |ctx,arena|
+    arena[0,tables.bytesize]=tables
+    type = Citron::GGUF::TYPES.index(t.type)
+    abort 'invalid backbone weight tile' unless weights.compact_tiles(type,raw,arena+weight*4,cols,rows).zero?
+    data = input_rows.call(tokens,cols)
+    arena[qx*4,data.bytesize]=data
+    [shader,shader+'_direct'].each_with_index do |name,i|
+      code = File.binread(File.join(build,name+'.spv'))
+      if t.type=='Q8_0'
+        vk.check(vk.add_matrix_kernel(ctx,code,code.bytesize,0))
+      else
+        vk.check(vk.add_wave32_variant(ctx,code,code.bytesize,2,[Citron::Qwen4::TILES.fetch(t.type).first,0].pack('L2')))
+      end
+      vk.record_grid(ctx,i+1,params.call(0,qx,i.zero? ? reference : candidate,cols,weight,0,0,0,0,rows),1,1,1)
+    end
+    vk.check(vk.finish(ctx))
+    vk.check(vk.run(ctx))
+    bytes = rows*tokens*4
+    abort "direct backbone differs: #{t.type} cols=#{cols}" unless arena[reference*4,bytes]==arena[candidate*4,bytes]
+    checks += 1
+    puts "backbone #{t.type} cols=#{cols}: #{rows*tokens} outputs byte-identical"
+  end
+end
+# A single expert and segment; actual compact weights, deterministic Q8 inputs,
+# partial panels and both down output and fused gate/up Q8 output. Using the
+# same tensor for both gate and up isolates unpacking/fragment arithmetic.
+formats = %w[IQ2_XXS IQ2_XS IQ2_S IQ3_XXS IQ3_S Q4_K Q5_K Q6_K Q8_0 IQ4_XS]
+routed = model.tensors.values.select do |t|
+  t.dims.size==3 && t.dims[1]>=64 && [512,2048].include?(t.dims.first) && formats.include?(t.type)
+end
+routed.uniq { |t| [t.type,t.dims.first] }.each do |t|
+  cols = t.dims.first
+  rows = tokens = 64
+  raw = read_weights.call(t,rows)
+  weight = tables.bytesize/4
+  qx = weight+raw.bytesize/4
+  ids = qx+tokens*cols/32*10
+  order = ids+tokens
+  # One descriptor + 64 original job IDs per case. Distinct outputs make
+  # untouched padded rows part of the exact comparison as well.
+  widths = [1,15,16,17,31,32,33,63,64]
+  variants = %w[qwen4_routed_wmma qwen4_routed_wmma_direct qwen4_routed_wmma_stream qwen4_routed_wmma_direct_stream]
+  [false,true].each do |fused|
+    words = fused ? tokens*rows/32*10 : tokens*rows
+    output = order+widths.size*(tokens+1)
+    total = output+widths.size*variants.size*words
+    vk.open(total*4,File.join(build,'prepare.spv'),gpu_index:gpu) do |ctx,arena|
+      arena[0,tables.bytesize]=tables
+      type = Citron::GGUF::TYPES.index(t.type)
+      abort 'invalid routed weight tile' unless weights.compact_tiles(type,raw,arena+weight*4,cols,rows).zero?
+      data = input_rows.call(tokens,cols)
+      arena[qx*4,data.bytesize]=data
+      arena[ids*4,tokens*4]="\0"*(tokens*4)
+      arena[output*4,(total-output)*4]="\xa5".b*((total-output)*4)
+      widths.each_with_index do |n,i|
+        arena[(order+i*(tokens+1))*4,(tokens+1)*4]=[n<<24,*(0...tokens)].pack('L*')
+      end
+      format = Citron::Qwen4::TILES.fetch(t.type).first
+      variants.each_with_index do |name,j|
+        code = File.binread(File.join(build,name+'.spv'))
+        vk.check(vk.add_wave32_variant(ctx,code,code.bytesize,2,[format,fused ? format : 0].pack('L2')))
+        widths.each_with_index do |_,i|
+          dst = output+(i*variants.size+j)*words
+          vk.record_grid(ctx,j+1,params.call(0,qx,dst,cols,weight,weight,dst,0,0,rows,ids,raw.bytesize/4,raw.bytesize/4,1,1,order+i*(tokens+1)),1,1,1)
+        end
+      end
+      vk.check(vk.finish(ctx))
+      vk.check(vk.run(ctx))
+      widths.each_with_index do |n,i|
+        start = output+i*variants.size*words
+        reference = arena[start*4,words*4]
+        active_words = fused ? n*rows/32*10 : n*rows
+        abort 'baseline failed to write active output' if reference.byteslice(0,active_words*4)=="\xa5".b*(active_words*4)
+        abort 'baseline wrote padded rows' unless reference.byteslice(active_words*4,(words-active_words)*4)=="\xa5".b*((words-active_words)*4)
+        variants.drop(1).each_with_index do |name,j|
+          actual = arena[(start+(j+1)*words)*4,words*4]
+          abort "#{name} differs: #{t.type} cols=#{cols} fused=#{fused} jobs=#{n}" unless actual==reference
+          checks += 1
+        end
+      end
+      puts "routed #{t.type} cols=#{cols} fused=#{fused}: #{widths.size} partial/full segments byte-identical"
+    end
+  end
+end
+abort 'no eligible backbone or routed tensors' if backbone.empty? || routed.empty?
+puts "#{checks} RDNA4 prefill candidate comparisons matched the baseline byte for byte"

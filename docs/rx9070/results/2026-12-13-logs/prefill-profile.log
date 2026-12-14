@@ -1,0 +1,33 @@
+first 20480 prompt tokens qwen4_backbone_wmma       962.207 ms
+first 20480 prompt tokens qwen4_routed_wmma         881.881 ms
+first 20480 prompt tokens qwen4_delta_wave          689.099 ms
+first 20480 prompt tokens qwen4_hc_wmma             535.823 ms
+first 20480 prompt tokens qwen4_sparse_gated        400.807 ms
+first 20480 prompt tokens qwen4_combine_norm        303.779 ms
+first 20480 prompt tokens qwen4_small_wmma          209.715 ms
+first 20480 prompt tokens qwen4_half_planes_prompt  201.558 ms
+first 20480 prompt tokens prompt op 19              159.260 ms
+first 20480 prompt tokens prompt op 26              129.872 ms
+first 20480 prompt tokens qwen4_panel2_prompt       125.583 ms
+first 20480 prompt tokens qwen4_router8_prompt      120.971 ms
+first 20480 prompt tokens prepare_prompt_strided     68.533 ms
+first 20480 prompt tokens prompt op 28               63.971 ms
+first 20480 prompt tokens qwen4_transpose_input      61.128 ms
+first 20480 prompt tokens prompt op 33               56.860 ms
+first 20480 prompt tokens prompt op 23               51.756 ms
+first 20480 prompt tokens other                      46.358 ms
+first 20480 prompt tokens qwen4_recurrent_pack       39.546 ms
+first 20480 prompt tokens qwen4_scores_matrix        37.984 ms
+first 20480 prompt tokens qwen4_cutoff_prompt        34.427 ms
+first 20480 prompt tokens qwen4_dense_wmma           33.404 ms
+first 20480 prompt tokens qwen4_segment_prompt       28.347 ms
+first 20480 prompt tokens qwen4_router_prompt        18.124 ms
+first 20480 prompt tokens prompt op 5                17.637 ms
+first 20480 prompt tokens qwen4_projection_prompt    12.768 ms
+first 20480 prompt tokens prompt op 21               10.989 ms
+first 20480 prompt tokens prompt op 0                 9.649 ms
+first 20480 prompt tokens prompt op 41                6.274 ms
+first 20480 prompt tokens prompt op 27                4.700 ms
+first 20480 prompt tokens prompt op 8                 4.639 ms
+first 20480 prompt tokens convolution state           1.080 ms
+first 20480 prompt tokens qwen4_pool_prompt           0.292 ms

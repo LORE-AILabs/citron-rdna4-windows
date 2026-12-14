@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0-beta.1 — candidate, unpublished
+
+- Preserve Citron upstream MIT attribution; establish a sanitized independent source snapshot; establish independent RX 9070 release scope.
+- Candidate ordinary 16/32/64K with explicit guarded defaults; research modes require --experimental.
+- API-only server by default, optional UI; explicit remote binding opt-in; configurable model alias, health/status/Prometheus routes.
+- RDNA4 fragment-layout corrections, memory diagnostics, tests and benchmark tooling inherited from the optimized branch.
+- DFlash2 and PF08 remain experimental; 128K/256K speculative capacity and active KV streaming are deferred.
+- Release blocked until current-commit CI, clean install, physical parity, soak and API tests pass.

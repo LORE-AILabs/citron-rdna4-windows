@@ -1,0 +1,1462 @@
+[
+  {
+    "prompt_tokens": 23,
+    "prompt_sha256": "57b07f3c6cc55d4bd4658d31798953c1347136b4c44dd6a50d7d7c08653afa31",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {},
+    "case": "fit",
+    "source_sha256": "8d13816938e0a4f9ee1d30e3e2d9b62b1c8e72a46d22e1e4b588adfbeadfe66c",
+    "options": {
+      "batches": [
+        "auto"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        16384,
+        32768,
+        65536,
+        131072
+      ],
+      "limit": 128,
+      "modes": [
+        "ordinary",
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ]
+  },
+  {
+    "prompt_tokens": 23,
+    "prompt_sha256": "57b07f3c6cc55d4bd4658d31798953c1347136b4c44dd6a50d7d7c08653afa31",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_MEMORY_TRACE": "1",
+      "CITRON_HOST_STAGING": "1"
+    },
+    "case": "host",
+    "source_sha256": "8964a80f71fadbda627c4ce262ed3e9387bdd384dff0fe1b6bd4a475d48ae292",
+    "options": {
+      "batches": [
+        "auto"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        16384,
+        32768,
+        65536,
+        131072
+      ],
+      "limit": 128,
+      "modes": [
+        "ordinary",
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ]
+  },
+  {
+    "prompt_tokens": 23,
+    "prompt_sha256": "57b07f3c6cc55d4bd4658d31798953c1347136b4c44dd6a50d7d7c08653afa31",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_MEMORY_TRACE": "1",
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "guard",
+    "source_sha256": "7b790116dea2c077d6b8c43f4ab7b1c43f3f111ced13760ccc761ca77a0c2fc0",
+    "options": {
+      "batches": [
+        "auto"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        16384,
+        32768,
+        65536,
+        131072
+      ],
+      "limit": 128,
+      "modes": [
+        "ordinary",
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ]
+  },
+  {
+    "prompt_tokens": 23,
+    "prompt_sha256": "57b07f3c6cc55d4bd4658d31798953c1347136b4c44dd6a50d7d7c08653afa31",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_VRAM_BUDGET_MIB": "10000"
+    },
+    "case": "plan-reject",
+    "source_sha256": "b2ecae87974eeac051b428c1093d260a6e7699bd1d09ed3f3b4f4a99a2531486",
+    "options": {
+      "batches": [
+        "auto"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        16384
+      ],
+      "limit": 128,
+      "modes": [
+        "ordinary",
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ]
+  },
+  {
+    "prompt_tokens": 25914,
+    "prompt_sha256": "e406c58e8f2ea9a063a99cd5dfb9abd15b6768a679cff2e9597620484aa9a1c9",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1"
+    },
+    "case": "long-screen",
+    "source_sha256": "ae2ab0c75bb5e82bbd062ad60f6f8c95ed2d5901648f29fb46a3a8844560827a",
+    "options": {
+      "batches": [
+        "auto",
+        "512",
+        "1024",
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 128,
+      "modes": [
+        "ordinary",
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ]
+  },
+  {
+    "prompt_tokens": 23,
+    "prompt_sha256": "57b07f3c6cc55d4bd4658d31798953c1347136b4c44dd6a50d7d7c08653afa31",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1"
+    },
+    "case": "short-width",
+    "source_sha256": "c9713cc4dd7495f65f4cdab34f8c42bbb6a6d9db99047aa428a28ee14ce845b4",
+    "options": {
+      "batches": [
+        "auto"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        16384
+      ],
+      "limit": 256,
+      "modes": [
+        "dflash"
+      ],
+      "repeats": 3,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 1,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ]
+  },
+  {
+    "prompt_tokens": 127164,
+    "prompt_sha256": "7376106e67b4ab153274a0033b900096e1f5df4c2e952392d86561f3d232ac77",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "boundary-128b-4096",
+    "source_sha256": "267a37ee1be787dbcf692f3c29770f7408043b06f68fcfcfba0b9c946e5327c3",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        131072
+      ],
+      "limit": 256,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      }
+    ],
+    "max_rss_kib": 998076
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "fixed-agent22",
+    "source_sha256": "d800c28beebddd1545b35c6e80b0aa87ab853cec8fd3ebe23a5cc21217b45fa5",
+    "options": {
+      "batches": [
+        "512",
+        "1024",
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 3,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 1,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 910888
+  },
+  {
+    "prompt_tokens": 15514,
+    "prompt_sha256": "b0c8483dd3132de2d6c89fe856362da00254e262614f0b4cc2d7ea92f4cb48a9",
+    "git": "13ac5ad26542ad154fee359729addc1b282b416f",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "fixed-16k",
+    "source_sha256": "486fbaf754f119576e7080077ecb93fadedb7d098434df74601141e9d3ad3bb3",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        16384
+      ],
+      "limit": 256,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 782392
+  },
+  {
+    "prompt_tokens": 64794,
+    "prompt_sha256": "06f1cb19c7821bb4e5625795e469c8ffb20b1114bbca561f446f788d918fc24a",
+    "git": "13ac5ad26542ad154fee359729addc1b282b416f",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "fixed-64k",
+    "source_sha256": "d2e45375be7c7c6fd68cef4527cffb8f5c4a2b4dd4c67e3dc55dbea7ae6e0227",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        65536
+      ],
+      "limit": 256,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 968076
+  },
+  {
+    "prompt_tokens": 127164,
+    "prompt_sha256": "7376106e67b4ab153274a0033b900096e1f5df4c2e952392d86561f3d232ac77",
+    "git": "13ac5ad26542ad154fee359729addc1b282b416f",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "fixed-128k",
+    "source_sha256": "8f369e8f721ed3246952772c3f8efdf3875f977e275e0308f5591ede24472dea",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        131072
+      ],
+      "limit": 256,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 998780
+  },
+  {
+    "prompt_tokens": 23,
+    "prompt_sha256": "57b07f3c6cc55d4bd4658d31798953c1347136b4c44dd6a50d7d7c08653afa31",
+    "git": "13ac5ad26542ad154fee359729addc1b282b416f",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "fixed-short",
+    "source_sha256": "a6d0b8631b2dccea1261521dd9ef46a16d67491210509ea8f061da978aa6fbb4",
+    "options": {
+      "batches": [
+        "auto"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        16384
+      ],
+      "limit": 256,
+      "modes": [
+        "ordinary",
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 446232
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-dflash-adaptive",
+    "source_sha256": "cedf9549eec16f69970162a43266ea49951baf22d8f686a0c01c9583626c11f5",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 512,
+      "modes": [
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        8
+      ],
+      "adaptive": true
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1059672
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-dflash-cutoff",
+    "source_sha256": "768626fb1f33f3c72bd94fb733011d34f5a275cc773f9985e60b381f2d3410d5",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 512,
+      "modes": [
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        8
+      ],
+      "adaptive": false
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1033752
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-dflash-low",
+    "source_sha256": "52900c76cd6192a9b3aa1907c1cebee586dba28b54503b5194e37f74c5f49020",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.15,
+      "contexts": [
+        32768
+      ],
+      "limit": 512,
+      "modes": [
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        8
+      ],
+      "adaptive": false
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1031264
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-dflash-sampled",
+    "source_sha256": "f19846f3be4928bd86222bca6c45a29dbbddbe04c77fabdd1be881cc42c3be27",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 512,
+      "modes": [
+        "dflash"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0.7,
+      "warmups": 0,
+      "widths": [
+        8
+      ],
+      "adaptive": false
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 905700
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-1024-0",
+    "source_sha256": "199607f1809d45401e74e0701bf7d40828c5ead066262fc6eaf4b37d57a7464d",
+    "options": {
+      "batches": [
+        "1024"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 854136
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-1024-1",
+    "source_sha256": "2f4d0ba6b2365a230b44ccaf64679809be39588c555d31c429b2a47d2e166bbf",
+    "options": {
+      "batches": [
+        "1024"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 849372
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-1024-2",
+    "source_sha256": "0ef0ec07d8f70ce7525196f64c11e80bbba9289bc8e6f033596a29ddbaa28b7e",
+    "options": {
+      "batches": [
+        "1024"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 852644
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-1024-3",
+    "source_sha256": "84b4b804b2ceda09b9941a4f283cbafe34c5ba2a25d4b82a48a874baa802655f",
+    "options": {
+      "batches": [
+        "1024"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 847232
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-4096-0",
+    "source_sha256": "3423675bc254afe42a90fd7064561c2ec87d2fe9e2152f55c8290f370515af00",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1027380
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-4096-1",
+    "source_sha256": "51a820b885cec3368f1076ca39713a14c63a7bad89b0f73b0322f23b168d3709",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1011784
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-4096-2",
+    "source_sha256": "e4b745b555182c21912a95e53e0dc73e47113da8bfe0d8f29a0e1a230acc9c10",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1007420
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-4096-3",
+    "source_sha256": "d69f2eb6c0b52d3f7f1c38f9f80f878b0702b05f195af9cfa4f6d38c35d5b4e7",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 993692
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-512-0",
+    "source_sha256": "84c257831553890f6fdf91700c0b05594c8f6ec1700db9c8f9e59d543e212984",
+    "options": {
+      "batches": [
+        "512"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1017148
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-512-1",
+    "source_sha256": "2b133ea972533d1136da70932f495497c079cf43c2076ea291215deb58ace762",
+    "options": {
+      "batches": [
+        "512"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1041188
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-512-2",
+    "source_sha256": "8a4a84e8631f41736b94661764f757d0a82663c117dd773a1af33ded71f813e2",
+    "options": {
+      "batches": [
+        "512"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1012884
+  },
+  {
+    "prompt_tokens": 22014,
+    "prompt_sha256": "cc94c6a8893478caf278cbb8d22136d6f116787ee63735e0fd508c04de9ccadf",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-agent22-ordinary-512-3",
+    "source_sha256": "a11f2feaef0bff04903c46c5d66b88174c5ae71b7347e8e7373e9746419a3a8a",
+    "options": {
+      "batches": [
+        "512"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        32768
+      ],
+      "limit": 4096,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 1043284
+  },
+  {
+    "prompt_tokens": 15514,
+    "prompt_sha256": "b0c8483dd3132de2d6c89fe856362da00254e262614f0b4cc2d7ea92f4cb48a9",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-boundary-16-ordinary",
+    "source_sha256": "53956ea9b20fc83cae79b0b78a1deaa3eb6c8a22939b33ec4a9b6036cd49cc77",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        16384
+      ],
+      "limit": 256,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 745400
+  },
+  {
+    "prompt_tokens": 64794,
+    "prompt_sha256": "06f1cb19c7821bb4e5625795e469c8ffb20b1114bbca561f446f788d918fc24a",
+    "git": "0da771e0e952653cf636e81545feac6fd2fa0a47",
+    "memory_env": {
+      "CITRON_HOST_STAGING": "1",
+      "CITRON_VRAM_GUARD_MIB": "512"
+    },
+    "case": "round2-boundary-64-ordinary",
+    "source_sha256": "e21a66c6fdca87a3b9c61e13081c6f9a9ece9bed4d446e4434c59fcec9df94ba",
+    "options": {
+      "batches": [
+        "4096"
+      ],
+      "confidence": 0.35,
+      "contexts": [
+        65536
+      ],
+      "limit": 256,
+      "modes": [
+        "ordinary"
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "temperature": 0,
+      "warmups": 0,
+      "widths": [
+        2,
+        4,
+        8
+      ]
+    },
+    "submodules": {
+      "deps/llama.cpp": "7258196bf3df9cd7d78e8a00111f5412cf8c55da",
+      "deps/qwen4-langfix": "437916421358627f2f0c8b4d43002bdb8feaa6a9"
+    },
+    "checkpoints": [
+      {
+        "size": 15537914144
+      },
+      {
+        "size": 11520258240
+      },
+      {
+        "size": 550808832
+      }
+    ],
+    "max_rss_kib": 961460
+  }
+]
