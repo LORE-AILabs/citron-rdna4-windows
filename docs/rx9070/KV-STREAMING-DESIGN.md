@@ -1,6 +1,6 @@
 # Active-context KV residency and streaming — proposed design
 
-Pinned analysis source: 96bcbb59bb5bda96e10e049029edc5a342c8d813. Mandatory requirement: correct DFlash2 at 131072 and 262144 total context tokens on RX 9070 16 GB, preserving existing IQ3_XXS target and IQ4_NL PLE. 128K is minimum usable milestone; 256K is final required capability. 512K optional/deferred. A short prompt in a large allocation is not acceptance. This design is not implemented.
+Pinned analysis source: 96bcbb59bb5bda96e10e049029edc5a342c8d813. Mandatory requirement: correct DFlash2 at 131072 and 262144 total context tokens on RX 9070 16 GB, preserving existing IQ3_XXS target and IQ4_NL PLE. 128K is minimum usable milestone; 256K is final required capability. 512K optional/deferred. A short prompt in a large allocation is not acceptance. The dynamic hot/cold design below is not implemented. The EX06 candidate instead implements opt-in static sparse host-backed K/V preserving virtual addresses and quantization; see [acceptance and limitations](EX06-LOCAL-ACCEPTANCE.md).
 
 ## Existing primitives and constraints
 

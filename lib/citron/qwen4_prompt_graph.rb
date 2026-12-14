@@ -9,6 +9,7 @@ module Citron
     # RADV exposes a 32-bit storage buffer range. Larger context allocations
     # may require fewer layers in an arena, even with compact weights.
     def self.groups(model, layers, capacity, batch, taps: nil, looped: nil, **options)
+      raise ArgumentError, 'host K/V backing does not support loop adapters' if looped && SparseKV.enabled?
       if looped && (layers.to_a != (0...40).to_a ||
           model.metadata.values_at('qwen4exp.embedding_length','qwen4exp.hyper_connection.count','qwen4exp.expert_count') != [2048,4,256])
         raise ArgumentError, '--looped requires the 40-layer, four-stream Qwen4-35B-A3B'
@@ -150,8 +151,8 @@ module Citron
 
     def relocate_extra_schedules(resolve)
       @tails&.each_value do |schedule|
-        schedule[2] = schedule[2].unpack('L*').map(&resolve).pack('L*')
-        schedule.last.each { |op| op[1] = op[1].unpack('L*').map(&resolve).pack('L*') }
+        schedule[2] = relocate_words(schedule[2],resolve)
+        schedule.last.each { |op| op[1] = relocate_words(op[1],resolve) }
       end
     end
 

@@ -1,3 +1,5 @@
+require_relative 'sparse_kv'
+
 module Citron
   # Public beta CLI contract. Internal diagnostic APIs remain unchanged.
   module ReleasePolicy
@@ -15,11 +17,18 @@ module Citron
       'CITRON_PREFILL_REUSABLE_TAILS'=>'0'
     }.freeze
     EXPERIMENTAL_ENV = %w[CITRON_PREFILL_MICROBATCH CITRON_PREFILL_CHECKPOINT_TOKENS CITRON_SPLIT_FFN
-      CITRON_REPLAY CITRON_RDNA4_DELTA_PARITY CITRON_ATTN_SPLIT CITRON_JOIN_ALL CITRON_PROFILE_GATE_REPLAY].freeze
+      CITRON_KV_HOST_BACKING CITRON_KV_HOST_POLICY CITRON_KV_HOST_BUDGET_MIB CITRON_REPLAY CITRON_RDNA4_DELTA_PARITY CITRON_ATTN_SPLIT CITRON_JOIN_ALL CITRON_PROFILE_GATE_REPLAY].freeze
 
     def self.configure!(context:, batch:, draft:, looped:, langfix:, experimental:, host:, allow_remote:, env: ENV)
       raise ArgumentError, 'Remote HTTP is unauthenticated; use --allow-remote only behind a trusted authenticated proxy' if host && !LOOPBACK.include?(host) && !allow_remote
-      return batch if experimental
+      if experimental
+        if SparseKV.enabled?(env)
+          raise ArgumentError, 'host K/V backing does not support loop adapters' if looped
+          SparseKV.budget!(env)
+          SparseKV.policy(env)
+        end
+        return batch
+      end
       raise ArgumentError, 'Beta supports at most 65536 total tokens; use --experimental for larger contexts' unless context.between?(1,MAX_CONTEXT)
       raise ArgumentError, 'DFlash2, loop adapters and LangFix require --experimental in this beta' if draft || looped || langfix
       expected = context <= 16_384 ? 32 : 4096

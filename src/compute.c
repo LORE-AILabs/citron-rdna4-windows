@@ -20,7 +20,7 @@ struct Compute {
     uint64_t memory_reserve;
     VkInstance instance;
     VkDevice device;
-    VkQueue queue;
+    VkQueue queue, sparse_queue;
     VkPhysicalDevice gpu;
     uint32_t bytes, mapped_bytes, family;
     VkBuffer local_buffer, workspace;
@@ -28,7 +28,7 @@ struct Compute {
     uint32_t workspace_bytes;
     int owns_workspace, borrows_local;
     uint32_t private_mask, shared_mask;
-    VkDeviceMemory local_memory;
+    VkDeviceMemory local_memory, sparse_host_memory;
     VkBuffer buffer;
     VkDeviceMemory memory;
     void *mapped;
@@ -67,6 +67,7 @@ void citron_free(Compute *c) {
         }
         if (!c->borrows_local) vkDestroyBuffer(c->device, c->local_buffer, NULL);
         vkFreeMemory(c->device, c->local_memory, NULL);
+        vkFreeMemory(c->device, c->sparse_host_memory, NULL);
         vkDestroyBuffer(c->device, c->buffer, NULL);
         vkFreeMemory(c->device, c->memory, NULL);
         if (c->owns_device) vkDestroyDevice(c->device, NULL);
@@ -149,9 +150,11 @@ static VkResult allocate_tracked(Compute *c, const VkMemoryAllocateInfo *info, V
         fprintf(stderr, "citron memory %s: bytes=%" PRIu64 " heap=%u local=%d type_flags=0x%x budget_known=%d usage=%" PRIu64 " budget=%" PRIu64 "\n",
             label,(uint64_t)info->allocationSize,heap,local,type->propertyFlags,c->memory_budget,
             (uint64_t)budget.heapUsage[heap],(uint64_t)budget.heapBudget[heap]);
-    if (c->memory_guard && local && (c->memory_reserve > available || info->allocationSize > available-c->memory_reserve)) {
+    uint64_t reserve = local ? c->memory_reserve : 0;
+    int guarded = local || !strcmp(label,"sparse-host-kv");
+    if (c->memory_guard && guarded && (reserve > available || info->allocationSize > available-reserve)) {
         fprintf(stderr, "citron memory guard: %s allocation of %" PRIu64 " bytes exceeds available %" PRIu64 " minus reserve %" PRIu64 "\n",
-            label,(uint64_t)info->allocationSize,available,c->memory_reserve);
+            label,(uint64_t)info->allocationSize,available,reserve);
         return VK_ERROR_OUT_OF_DEVICE_MEMORY;
     }
     return vkAllocateMemory(c->device, info, NULL, out);
@@ -355,6 +358,7 @@ int citron_create(Compute **out, uint32_t bytes, const uint32_t *code, size_t le
         c->host_staging = parent->host_staging;
         c->memory_reserve = parent->memory_reserve;
         c->queue = parent->queue;
+        c->sparse_queue = parent->sparse_queue;
         family = parent->family;
         timestamps = parent->timestamp_ns > 0;
         vkGetPhysicalDeviceProperties(gpu, &props);
@@ -375,14 +379,31 @@ int citron_create(Compute **out, uint32_t bytes, const uint32_t *code, size_t le
         vkGetPhysicalDeviceQueueFamilyProperties(gpu, &n, families);
         while (family < n && !(families[family].queueFlags & VK_QUEUE_COMPUTE_BIT)) ++family;
         timestamps = family < n && families[family].timestampValidBits == 64;
+        const char *host_kv = getenv("CITRON_KV_HOST_BACKING");
+        int sparse = host_kv && !strcmp(host_kv,"1");
+        uint32_t sparse_family=family;
+        if (sparse && family<n && !(families[family].queueFlags & VK_QUEUE_SPARSE_BINDING_BIT)) {
+            sparse_family=0;
+            while (sparse_family<n && !(families[sparse_family].queueFlags & VK_QUEUE_SPARSE_BINDING_BIT)) ++sparse_family;
+        }
         free(families);
+        if (sparse && sparse_family==n) {
+            strcpy(device_error,"host K/V requires a sparse-binding queue");
+            rc=VK_ERROR_FEATURE_NOT_PRESENT; goto fail;
+        }
         if (family == n) { rc = VK_ERROR_FEATURE_NOT_PRESENT; goto fail; }
         float priority = 1;
-        VkDeviceQueueCreateInfo qi = {.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-            .queueFamilyIndex = family, .queueCount = 1, .pQueuePriorities = &priority};
+        VkDeviceQueueCreateInfo qi[2] = {
+            {.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex = family,.queueCount = 1,.pQueuePriorities = &priority},
+            {.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex = sparse_family,.queueCount = 1,.pQueuePriorities = &priority}};
+        uint32_t queue_count = sparse && sparse_family!=family ? 2u : 1u;
         VkPhysicalDeviceVulkan13Features v13 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
         VkPhysicalDeviceFeatures2 features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &v13};
         vkGetPhysicalDeviceFeatures2(gpu, &features);
+        if (sparse && !features.features.sparseBinding) {
+            strcpy(device_error,"host K/V requires Vulkan sparseBinding");
+            rc=VK_ERROR_FEATURE_NOT_PRESENT; goto fail;
+        }
         if (!v13.shaderIntegerDotProduct) { rc = VK_ERROR_FEATURE_NOT_PRESENT; goto fail; }
         VkPhysicalDeviceSubgroupSizeControlProperties subgroup = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
@@ -469,11 +490,14 @@ int citron_create(Compute **out, uint32_t bytes, const uint32_t *code, size_t le
             .storageBuffer16BitAccess = cooperative, .pNext = &v12_enabled};
         v13_enabled.pNext = &v11_enabled;
         const char *extensions[] = {VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME};
+        VkPhysicalDeviceFeatures enabled = {.sparseBinding = sparse ? VK_TRUE : VK_FALSE};
         VkDeviceCreateInfo di = {.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-            .queueCreateInfoCount = 1, .pQueueCreateInfos = &qi, .pNext = &v13_enabled,
+            .queueCreateInfoCount = queue_count, .pQueueCreateInfos = qi, .pNext = &v13_enabled,
+            .pEnabledFeatures = &enabled,
             .enabledExtensionCount = cooperative ? 1u : 0u, .ppEnabledExtensionNames = extensions};
         CHECK(vkCreateDevice(gpu, &di, NULL, &c->device));
         vkGetDeviceQueue(c->device, family, 0, &c->queue);
+        if (sparse) vkGetDeviceQueue(c->device,sparse_family,0,&c->sparse_queue);
         fprintf(stderr, "citron: using %s (vendor %04x device %04x, driver %d, API %d.%d.%d); "
                         "subgroup %u..%u wave32=%d coopmat fp16 16x16x16->f32=%d int8 16x16x16->int32=%d sb16=%d\n",
                 props.deviceName, props.vendorID, props.deviceID, props.driverVersion,
@@ -481,7 +505,10 @@ int citron_create(Compute **out, uint32_t bytes, const uint32_t *code, size_t le
                 subgroup.minSubgroupSize, subgroup.maxSubgroupSize, c->wave32, matrix_f16, matrix_i8, matrix_sb16);
     }
     c->family = family;
-    if (bytes > props.limits.maxStorageBufferRange) { rc = VK_ERROR_FEATURE_NOT_PRESENT; goto fail; }
+    if (bytes > props.limits.maxStorageBufferRange || workspace_bytes > props.limits.maxStorageBufferRange) {
+        fprintf(stderr,"citron: storage buffer range exceeds device limit\n");
+        rc = VK_ERROR_FEATURE_NOT_PRESENT; goto fail;
+    }
     CHECK(create_mapped_buffer(c,bytes,0));
     if (shared_buffers>6) { rc=VK_ERROR_INITIALIZATION_FAILED; goto fail; }
     uint32_t bindings = c->bindings = (host_table_bytes ? 2 : 1) + shared_buffers;
@@ -636,9 +663,68 @@ fail:
     return rc;
 }
 
+/* Fully bind the original virtual arena to two disjoint physical allocations.
+ * Only explicitly planned, aligned K/V pages use non-device-local host memory.
+ * No shader addresses, cache formats, or execution schedules change. */
+static VkResult allocate_sparse_local(Compute *c,const CitronKVRange *ranges,uint32_t count) {
+    VkResult rc;
+    if (!c->sparse_queue || !c->memory_guard || !c->host_staging)
+        return VK_ERROR_FEATURE_NOT_PRESENT;
+    VkBufferCreateInfo bi = {.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=c->bytes,
+        .flags=VK_BUFFER_CREATE_SPARSE_BINDING_BIT,
+        .usage=VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+    CHECK(vkCreateBuffer(c->device,&bi,NULL,&c->local_buffer));
+    VkMemoryRequirements req;
+    vkGetBufferMemoryRequirements(c->device,c->local_buffer,&req);
+    CitronKVBind layout[2*CITRON_KV_MAX_RANGES+1];
+    uint32_t n=0;
+    uint64_t local=0,host=0;
+    if (!citron_kv_partition(c->bytes,req.size,req.alignment,ranges,count,layout,&n,&local,&host)) {
+        fprintf(stderr,"citron host K/V: unsupported sparse alignment or range layout\n");
+        return VK_ERROR_FEATURE_NOT_PRESENT;
+    }
+    VkPhysicalDeviceMemoryProperties mem;
+    vkGetPhysicalDeviceMemoryProperties(c->gpu,&mem);
+    uint32_t li=mem.memoryTypeCount,hi=mem.memoryTypeCount;
+    for (uint32_t i=0;i<mem.memoryTypeCount;i++) {
+        if (!(req.memoryTypeBits & (1u<<i))) continue;
+        const VkMemoryType *t=&mem.memoryTypes[i];
+        int local_heap=!!(mem.memoryHeaps[t->heapIndex].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT);
+        if (local_heap && (t->propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) && li==mem.memoryTypeCount) li=i;
+        if (!local_heap && !(t->propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) &&
+            (t->propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) && hi==mem.memoryTypeCount) hi=i;
+    }
+    if (li==mem.memoryTypeCount || hi==mem.memoryTypeCount) {
+        fprintf(stderr,"citron host K/V: no compatible non-device-local host memory type\n");
+        return VK_ERROR_FEATURE_NOT_PRESENT;
+    }
+    VkMemoryAllocateInfo alloc={.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,.allocationSize=local,.memoryTypeIndex=li};
+    CHECK(allocate_tracked(c,&alloc,&c->local_memory,"sparse-resident"));
+    alloc.allocationSize=host; alloc.memoryTypeIndex=hi;
+    CHECK(allocate_tracked(c,&alloc,&c->sparse_host_memory,"sparse-host-kv"));
+    VkSparseMemoryBind binds[2*CITRON_KV_MAX_RANGES+1];
+    for (uint32_t i=0;i<n;i++)
+        binds[i]=(VkSparseMemoryBind){.resourceOffset=layout[i].start,.size=layout[i].size,
+            .memory=layout[i].host ? c->sparse_host_memory : c->local_memory,.memoryOffset=layout[i].memory_offset};
+    VkSparseBufferMemoryBindInfo buffer={.buffer=c->local_buffer,.bindCount=n,.pBinds=binds};
+    VkBindSparseInfo bind={.sType=VK_STRUCTURE_TYPE_BIND_SPARSE_INFO,.bufferBindCount=1,.pBufferBinds=&buffer};
+    VkFence fence=VK_NULL_HANDLE;
+    VkFenceCreateInfo fi={.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    CHECK(vkCreateFence(c->device,&fi,NULL,&fence));
+    rc=vkQueueBindSparse(c->sparse_queue,1,&bind,fence);
+    if (rc==VK_SUCCESS) rc=vkWaitForFences(c->device,1,&fence,VK_TRUE,UINT64_MAX);
+    vkDestroyFence(c->device,fence,NULL);
+    if (rc==VK_SUCCESS)
+        fprintf(stderr,"citron host K/V: local=%" PRIu64 " host=%" PRIu64 " alignment=%" PRIu64 " binds=%u\n",
+            local,host,(uint64_t)req.alignment,n);
+    return rc;
+fail:
+    return rc;
+}
+
 // Recurrent-depth passes share weights in the owner's buffer. Each pass
 // initializes only its disjoint region for state, parameters, and scratch.
-int citron_upload_region(Compute *c, Compute *owner, uint32_t offset) {
+static int upload_region(Compute *c, Compute *owner, uint32_t offset, const CitronKVRange *ranges, uint32_t count) {
     VkResult rc;
     if (offset >= c->bytes || c->local_buffer) return VK_ERROR_INITIALIZATION_FAILED;
     if (owner) {
@@ -647,7 +733,7 @@ int citron_upload_region(Compute *c, Compute *owner, uint32_t offset) {
         c->local_buffer = owner->local_buffer;
         c->borrows_local = 1;
     } else {
-        CHECK(allocate_local(c));
+        CHECK(count ? allocate_sparse_local(c,ranges,count) : allocate_local(c));
     }
     VkDescriptorBufferInfo db = {c->local_buffer, 0, c->bytes};
     VkWriteDescriptorSet write = {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
@@ -674,7 +760,12 @@ fail:
     return rc;
 }
 
-int citron_upload(Compute *c) { return citron_upload_region(c, NULL, 0); }
+int citron_upload_region(Compute *c, Compute *owner, uint32_t offset) { return upload_region(c,owner,offset,NULL,0); }
+int citron_upload(Compute *c) { return upload_region(c,NULL,0,NULL,0); }
+int citron_upload_sparse(Compute *c,const CitronKVRange *ranges,uint32_t count) {
+    if (!ranges || !count) return VK_ERROR_INITIALIZATION_FAILED;
+    return upload_region(c,NULL,0,ranges,count);
+}
 
 // Once the device copy is ready, replace the upload allocation with just
 // the host-visible ranges used by the recorded command buffers.

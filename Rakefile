@@ -74,7 +74,8 @@ end
 
 desc 'Run portable policy tests without building the native extension'
 task policy_test: :gpu_selection do
-  %w[test/tuning_test.rb test/memory_plan_test.rb test/benchmark_matrix_test.rb test/dflash_verification_test.rb test/prefill_policy_test.rb test/prefill_next_test.rb test/inference_diagnostics_test.rb test/committed_prefill_test.rb test/monitoring_test.rb test/release_policy_test.rb test/public_tree_test.rb test/soak_validation_test.rb test/benchmark_cli_test.rb test/push_privacy_test.rb test/ordinary_batch_audit_test.rb test/ordinary_launcher_test.rb test/dflash_candidate_test.rb].each { |file| ruby file }
+  %w[test/tuning_test.rb test/parameter_layout_test.rb test/sparse_kv_test.rb test/memory_plan_test.rb test/benchmark_matrix_test.rb test/dflash_verification_test.rb test/prefill_policy_test.rb test/prefill_next_test.rb test/inference_diagnostics_test.rb test/committed_prefill_test.rb test/monitoring_test.rb test/release_policy_test.rb test/public_tree_test.rb test/soak_validation_test.rb test/benchmark_cli_test.rb test/push_privacy_test.rb test/ordinary_batch_audit_test.rb test/ordinary_launcher_test.rb test/dflash_candidate_test.rb].each { |file| ruby file }
+  ruby 'test/long_context_prefill_test.rb'
 end
 
 desc 'Run the Ruby and GPU selection tests'
@@ -87,6 +88,8 @@ task :gpu_selection do
   mkdir_p 'build'
   sh ENV.fetch('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', 'test/gpu_selection_test.c', '-o', 'build/gpu_selection_test'
   sh 'build/gpu_selection_test'
+  sh ENV.fetch('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', 'test/kv_sparse_layout_test.c', '-o', 'build/kv_sparse_layout_test'
+  sh 'build/kv_sparse_layout_test'
 end
 
 desc 'Verify a clean beta candidate (requires modern Vulkan SDK, no model downloads)'

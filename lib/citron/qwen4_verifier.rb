@@ -1,6 +1,7 @@
 require_relative 'qwen4_prompt_graph'
 require_relative 'memory_plan'
 require_relative 'committed_prefill'
+require_relative 'long_context_prefill'
 
 module Citron
   # All widths share a single set of weights, KV caches and recurrent state.
@@ -117,8 +118,8 @@ module Citron
     def relocate_extra_schedules(resolve)
       super
       @verify.each_value do |schedule|
-        schedule[1] = schedule[1].unpack('L*').map(&resolve).pack('L*')
-        schedule.last.each { |op| op[1] = op[1].unpack('L*').map(&resolve).pack('L*') }
+        schedule[1] = relocate_words(schedule[1],resolve)
+        schedule.last.each { |op| op[1] = relocate_words(op[1],resolve) }
       end
     end
 
@@ -166,7 +167,7 @@ module Citron
           @verify[width] = main
         else
           super
-          mark_independent_projections(@prompt_dispatches) { |op| [op[0],op[1].unpack('L16')] }
+          mark_independent_projections(@prompt_dispatches) { |op| [op[0],decode_words(op[1])] }
           @verify[width] = [@prompt_base,@prompt_params,@prompt_dispatches]
         end
       end
@@ -227,7 +228,8 @@ module Citron
   class Qwen4Verifier
     attr_reader :position, :device
 
-    def self.open(model, capacity, gpu_index: nil, langfix: false, candidates: 20, sampling: nil, taps: [], batch: 32, device_features: false, audit_taps: false, prompt_tokens: nil, split_ffn: ENV.key?('CITRON_SPLIT_FFN'), ordinary: false, looped: nil, lifetime: nil, draft_arena_bytes: 0, draft_host_bytes: 0, &work)
+    # Shared by runtime and model-aware preflight; no device allocation.
+    def self.build_groups(model, capacity, langfix: false, candidates: 20, sampling: nil, taps: [], batch: 32, device_features: false, audit_taps: false, prompt_tokens: nil, split_ffn: ENV.key?('CITRON_SPLIT_FFN'), ordinary: false, looped: nil)
       raise ArgumentError, 'invalid context' unless capacity.between?(1,model.metadata.fetch('qwen4exp.context_length'))
       raise ArgumentError, 'invalid candidate count' unless candidates.between?(1,64)
       PrefillPolicy.validate_committed_short!(batch,prompt_tokens,ordinary:ordinary,split_ffn:split_ffn,looped:looped)
@@ -240,6 +242,13 @@ module Citron
         groups = Qwen4VerifierGraph.groups(model,0...layers,capacity,batch,taps:taps,looped:looped,device_features:device_features,audit_taps:audit_taps,**options)
         groups << Qwen4VerifierGraph.new(model,[],capacity,batch:8,logits:true,langfix:langfix,candidates:candidates,sampling:sampling)
       end
+      groups
+    end
+
+    def self.open(model, capacity, gpu_index: nil, langfix: false, candidates: 20, sampling: nil, taps: [], batch: 32, device_features: false, audit_taps: false, prompt_tokens: nil, split_ffn: ENV.key?('CITRON_SPLIT_FFN'), ordinary: false, looped: nil, lifetime: nil, draft_arena_bytes: 0, draft_host_bytes: 0, &work)
+      groups = build_groups(model,capacity,langfix:langfix,candidates:candidates,sampling:sampling,taps:taps,batch:batch,
+                            device_features:device_features,audit_taps:audit_taps,prompt_tokens:prompt_tokens,
+                            split_ffn:split_ffn,ordinary:ordinary,looped:looped)
       plan = MemoryPlan.new(groups,draft:draft_arena_bytes,host_selector:draft_host_bytes).check!
       warn plan.report
       warn 'citron experimental scalar-arithmetic DeltaNet block/commit variant' if !ordinary && ENV['CITRON_RDNA4_DELTA_PARITY']=='1'
@@ -265,6 +274,7 @@ module Citron
       @active, @embedding, @capacity, @candidates, @device = active, embedding, capacity, candidates, device
       @batch = batch
       @chain = active.map { |_,ctx,_| ctx }
+      @serial_sparse_prefill = LongContextPrefill.enabled?(capacity,active)
       @tokens = [] if track
       @initial_history = embedding.checkpoint if track
       @position = 0
@@ -400,8 +410,12 @@ module Citron
     private
 
     def run(mode,head,checkpoint:false)
-      status = Compute.run_target(@chain,@active.size,head ? 1 : 0,mode,@deferred_restore || -1,checkpoint ? 1 : 0)
-      Compute.check(status,"target mode=#{mode} head=#{head} position=#{@position} restore=#{@deferred_restore || -1}") unless status.zero?
+      if LongContextPrefill.serial?(@serial_sparse_prefill,mode,@deferred_restore,checkpoint)
+        LongContextPrefill.submit(@chain,head:head,position:@position,compute:Compute)
+      else
+        status = Compute.run_target(@chain,@active.size,head ? 1 : 0,mode,@deferred_restore || -1,checkpoint ? 1 : 0)
+        Compute.check(status,"target mode=#{mode} head=#{head} position=#{@position} restore=#{@deferred_restore || -1}") unless status.zero?
+      end
       @deferred_restore = nil
     end
 

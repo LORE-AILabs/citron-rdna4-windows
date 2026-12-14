@@ -1,5 +1,6 @@
 #pragma once
 #include <vulkan/vulkan.h>
+#include "kv_sparse_layout.h"
 
 typedef struct Compute Compute;
 void citron_free(Compute *c);
@@ -17,6 +18,7 @@ void citron_record_grid(Compute *c, uint32_t kernel, const uint32_t params[16], 
 void citron_record_grid_unjoined(Compute *c, uint32_t kernel, const uint32_t params[16], uint32_t groups, uint32_t batch, uint32_t depth);
 void citron_record(Compute *c, uint32_t kernel, const uint32_t params[16], uint32_t groups);
 int citron_upload(Compute *c);
+int citron_upload_sparse(Compute *c, const CitronKVRange *ranges, uint32_t count);
 int citron_upload_region(Compute *c, Compute *owner, uint32_t offset);
 int citron_transfer_kv(Compute *c, uint32_t offset, uint32_t scratch, uint32_t chunk, void *data, uint32_t bytes, int upload);
 int citron_compact_staging(Compute *c,const uint64_t *ranges,uint32_t count);

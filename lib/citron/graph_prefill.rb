@@ -47,6 +47,11 @@ module Citron
 
     def prompt_operations = @dispatches
 
+    def encode_dispatch(words) = @parameter_layout.dispatch(words)
+    def encode_words(words) = @parameter_layout.encode(words)
+    def decode_words(blob) = @parameter_layout.decode(blob)
+    def relocate_words(blob, resolve) = @parameter_layout.relocate(blob,resolve)
+
     def build_prompt_schedule
       ops = prompt_operations.each
       prepare_prompt_workspace
@@ -70,7 +75,7 @@ module Citron
           convolve[6] = stride
           prompt_op(0, groups, convolve, 0, @batch)
           commit = [20,args[1],args[3],args[5],@position,@batch,stride]
-          @prompt_dispatches << [0, commit.pack('L*').ljust(64, "\0"), groups, 1]
+          @prompt_dispatches << [0, encode_dispatch(commit), groups, 1]
         elsif kernel.zero? && args[0] == 2 && args[10] == 128 && (@batch >= 64 || @capacity >= 1024)
           schedule_delta(args, groups)
         elsif kernel >= KERNELS.size
@@ -79,7 +84,7 @@ module Citron
           prompt_op(kernel, groups, args, 0, @batch)
         end
       end
-      reserve(@prompt_params.bytesize / 4)
+      reserve(@parameter_layout.word_count(@prompt_params))
     end
 
     def schedule_prompt_attention(groups, args, heads, merge)
@@ -106,12 +111,12 @@ module Citron
       (0...splits).step(window) do |first_split|
         n = [window, splits-first_split].min
         stage = [14,k,v,keys,values,pos+@batch-1,kvheads,first_split*128]
-        @prompt_dispatches << [0, stage.pack('L*').ljust(64, "\0"), n*128*kvheads, 1]
+        @prompt_dispatches << [0, encode_dispatch(stage), n*128*kvheads, 1]
         lanes = @partial_slots.fetch(dest)
         (0...@batch).step(lanes) do |first|
           count = [lanes,@batch-first].min
           params = [q+first*dim*nh,keys,values,dest,pos+first,nh,kvheads,window,first_split]
-          @prompt_dispatches << [matrix_kernel, params.pack('L*').ljust(64, "\0"), [n,nh], count/16]
+          @prompt_dispatches << [matrix_kernel, encode_dispatch(params), [n,nh], count/16]
           if windows > 1
             collect = [15,dest,0,merged,dim,pos,window,128,first_split*128,windows,first_split/window] + [0]*5
             prompt_op(0, nh*(dim/16), collect, first, count)
@@ -131,7 +136,7 @@ module Citron
       formats = @variants.key(kernel)
       tile = @batch % 8 == 0 ? 8 : 1
       kernel = prompt_kernel('tile_prompt', formats) if tile == 8
-      @prompt_dispatches << [kernel, args.pack('L16'), groups, @batch / tile]
+      @prompt_dispatches << [kernel, encode_words(args), groups, @batch / tile]
     end
 
     def prompt_op(kernel, groups, args, first, count)
@@ -140,7 +145,7 @@ module Citron
                when 1 then [0,3,4,9]
                when 2 then [0,1,2,4,5,6,7]
                end
-      start = (@prompt_base + @prompt_params.bytesize / 4) / 16
+      start = (@prompt_base + @parameter_layout.word_count(@prompt_params)) / 16
       if @shared_scratch && count >= 64
         base = args.dup
         strides = Array.new(16,0)
@@ -154,8 +159,8 @@ module Citron
           strides[i] = @strides.fetch(args[i])
           base[i] += first*strides[i] unless @partial_slots.key?(args[i])
         end
-        @prompt_params << base.pack('L16') << strides.pack('L16')
-        schedule = [start,serial ? count : 0].pack('L2').ljust(64,"\0")
+        @prompt_params << encode_words(base) << encode_words(strides)
+        schedule = encode_dispatch([start,serial ? count : 0])
         shader = prompt_kernel(prompt_shader(kernel)+'_strided')
         @prompt_dispatches << [shader,schedule,groups,serial ? 1 : count]
         return
@@ -174,7 +179,7 @@ module Citron
         end
       end
       serial = kernel.zero? && serial_op?(args.first)
-      schedule = [start, serial ? count : 0].pack('L2').ljust(64, "\0")
+      schedule = encode_dispatch([start, serial ? count : 0])
       @prompt_dispatches << [prompt_kernel(prompt_shader(kernel)), schedule, groups, serial ? 1 : count]
       return if reused
       (first...first+count).each do |token|
@@ -185,7 +190,7 @@ module Citron
           lane = @partial_slots.key?(args[i]) ? token - first : token
           params[i] += lane * @strides.fetch(args[i])
         end
-        @prompt_params << params.pack('L16')
+        @prompt_params << encode_words(params)
       end
     end
 
@@ -215,7 +220,7 @@ module Citron
       ends = @temporary.map { |addr,size| addr+size }
       addrs = @temporary.keys
       owner = lambda do |word|
-        next unless word >= TEMP_BASE && word < @next_temporary
+        next unless word >= @temporary_base && word < @next_temporary
         addrs.fetch(ends.bsearch_index { |e| word < e })
       end
       spans = {}
@@ -251,9 +256,9 @@ module Citron
       @position,@input,@output = [@position,@input,@output].map(&resolve)
       relocate_extra_inputs(resolve)
       @checkpoints.transform_values!(&resolve)
-      @dispatches.each { |_,_,args| args.map!(&resolve) }
-      @prompt_dispatches.each { |op| op[1] = op[1].unpack('L*').map(&resolve).pack('L*') }
-      @prompt_params = @prompt_params.unpack('L*').map(&resolve).pack('L*')
+      @dispatches.each { |_,_,args| @parameter_layout.native_words(args.map!(&resolve)) }
+      @prompt_dispatches.each { |op| op[1] = relocate_words(op[1],resolve) }
+      @prompt_params = relocate_words(@prompt_params,resolve)
       relocate_extra_schedules(resolve)
     end
   end
