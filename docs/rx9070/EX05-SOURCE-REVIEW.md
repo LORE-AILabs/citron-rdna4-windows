@@ -1,0 +1,33 @@
+# EX05 — DFlash2, PF08 and speculative decoding review
+
+Date: 2026-12-14. Target: Linux RADV, RX 9070 gfx1201, Qwen4-35B-A3B GSQ-RCO IQ3_XXS with pinned PLE and Q8 DFlash2 drafter. This document is **experimental-only**. EX05 remains open until the physical acceptance below is complete; it is not an ordinary beta release gate or approval.
+
+## Source audit and root-cause disposition
+
+| Path | Verified source observation | Change / disposition |
+|---|---|---|
+| DFlash2 RDNA4 verification | Previous scalar vs block discrepancy involved differently ordered DeltaNet recurrence operations. `CITRON_RDNA4_DELTA_PARITY=1` executes the parity-oriented verification/commit math. Historical 29-case strict RX 9070 check passed. First divergent operation was not fully isolated. | Preserve existing corrected shader and strict reference tests. No unsupported claims from old evidence. |
+| PF08 reusable short tails | Original eight-row ordinary tail bypassed the parity-corrected verifier/state commit; unvalidated 16-row mode also existed. The current committed mode 26 uses eight-row verifier dispatch and all-accepted commit, while mode 25 is retired. Historical 78 strict executions and matching greedy HTTP fixture passed. | Preserve mode 26 and its opt-in policy; no kernel change without a reproducible failure. |
+| Adaptive DFlash2 | Measured durations feed an online cost table and the greedy throughput optimizer. Zero-duration observations caused zero predicted round costs and thus infinite expected throughput estimates. The coarse performance ratios are historical 7900 XTX measurements, not guaranteed optimal for gfx1201. | Floor measured sample to 1 microsecond and bound confidence buckets; add deterministic zero-time, warmup and prefix-accounting tests. Actual positive elapsed timings and default sampling are otherwise unchanged. |
+| Sampled speculative verification | Drafter uses an untruncated top-16 proposal distribution `q`; target uses its own top-k/top-p/min-p filtered distribution `p`. This is **not** itself incorrect: accepting at `min(1,p(x)/q(x))` and drawing rejected corrections from normalized `max(0,p-q)` preserves the target distribution. Draft's shader emits its candidate IDs in token-ID order, so naïvely applying nucleus filtering directly to those rows would be wrong. | Add seeded distributional correctness test across differing `p` and `q`. Keep existing sampled algorithm unchanged; only consider draft filtering after a proven speed advantage and proper score-ordering. |
+| Draft and target rollback | Accepted-prefix verification, deferred state commit, feature-tap injection and draft-ring rewind have different lifecycles. Existing portable scalar/block controls cover accepted-prefix lengths 0–7 but cannot establish live Vulkan parity. | Retain strict checkpoint, tap, token history, KV, logits and correction validation on the device. |
+
+## Portable evidence expected from this branch
+
+- `test/dflash_verification_test.rb`: legacy scalar/block replay and seeded 30,000-trial sampled distribution-correction test.
+- `test/dflash_adaptive_test.rb`: controller warmup, zero-proposal, zero-cost, bounded bucket and accepted-prefix accounting.
+- `test/prefill_policy_test.rb`, `test/prefill_next_test.rb`, `test/committed_prefill_test.rb`: existing PF08 dispatch, state-commit and fallback checks; unchanged.
+- CI `rake release_check` includes static policy tests, native build, SPIR-V compile/validation and all Ruby tests. CI without physical RX 9070 cannot certify any inference speed or GPU shader parity. Record actual CI run and commit SHA on completion.
+
+## Local-agent handoff: *targeted tests only*
+
+1. Check out the PR head in a separate worktree, record `git rev-parse HEAD`, submodules, driver, exact target, PLE and draft hashes. Preserve ordinary beta worktree. Stop other GPU servers. Do not download weights, change kernels, publish, merge or alter beta defaults.
+2. Execute `rake policy_test` and `rake test` if CI coverage has changed; otherwise reuse the final green PR CI. Keep `CITRON_HOST_STAGING=1`, `CITRON_VRAM_GUARD_MIB=512`, `CITRON_VRAM_RESERVE_MIB=512`, `CITRON_RDNA4_DELTA_PARITY=1`, `CITRON_DFLASH_VERIFY=block`, `CITRON_PREFILL_MICROBATCH=4096`, `CITRON_PREFILL_CHECKPOINT_TOKENS=32768` and an explicit `--prefill-batch 16384` for documented experimental 4096-physical scheduling. Use the previous known-good wave2/128/64 baseline.
+3. Run strict `ruby diagnostics/check-pf08-parity --gpu "$GPU" --context-size 32768 --prefill-batch 4096 "$MODEL" "$DRAFT" "$PROMPT"`; extend at 64K with prefixes `8190,21000` using a **genuine** long-prompt fixture, not only a cyclic 23-token sequence. Record all mismatched categories; a hash mismatch is a failure, not a speed result.
+4. Compare identical model, prompt tokens, context, batches, seed, token limits, penalties and temperature=0 across (a) ordinary target, (b) DFlash2 fixed window with `--no-dflash2-adaptive`, (c) DFlash2 default adaptive. Use `--experimental --dflash2-width 8 --dflash2-confidence 0.35`. Repeat a fixed short prompt and a genuine >=20K-token Hermes prompt, 512 output tokens, at least five independent trials per variant. Verify greedy *text hashes*, EOG and stop behavior before comparing median prefill/decode t/s, proposed/accepted counts, rounds, and VRAM. Keep PF08 off for the first comparison, then toggle only `CITRON_PREFILL_SHORT_TAILS` for the PF08 A/B.
+5. For sampled parity, use temperature=0.7 (plus one other nonzero temperature), pinned top-k/top-p/min-p settings and seeds. Compare **frequencies/distributions and validity** of next tokens on identical checkpoints, not same-seed strings. Include phase transitions, partial draft acceptance, rejection, tool/UTF-8/stop handling, and cache rewind/cancel. A sampled trace mismatch alone is not a failure. Record sufficient repetitions and confidence intervals.
+6. If any strict state, logits, greedy expected-token or output parity fails, capture the first differing layer/tap/position and *do not promote* EX05. Otherwise report measured ratios with provenance, distinguishing fixed vs adaptive and PF08-on/off. Retain existing ordinary source-only beta boundary.
+
+## Acceptance and non-goals
+
+Do not promise a speedup from the portable changes. No default switch, no 128K/256K, no active KV streaming, no native 16K physical batch, no speculative/PF08 ordinary-beta promotion, and no relaxation of strict parity or guard thresholds. Restore ordinary launch environment after experiments. Commit only sanitized evidence and any reproducible source-level fixes. GPU execution and profiling are intentionally assigned to the local agent.
