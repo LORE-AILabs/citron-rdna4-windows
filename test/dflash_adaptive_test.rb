@@ -22,6 +22,8 @@ class DFlashAdaptiveTest < Minitest::Test
       window.observe(0,0.0)
     end
     assert_equal 0, window.choose([],0.35)
+    assert_operator window.send(:cost,0), :>, 0.0
+    assert window.send(:cost,0).finite?
   end
 
   def test_selected_prefix_limits_observations
@@ -39,5 +41,6 @@ class DFlashAdaptiveTest < Minitest::Test
       window.observe([count,1].min,0.01)
     end
     assert window.choose([1.0,0.5,0.0],0.35).between?(0,3)
+    (0..3).each { |n| assert_operator window.send(:cost,n), :>, 0.0 }
   end
 end
