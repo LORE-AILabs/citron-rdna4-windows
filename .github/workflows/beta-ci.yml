@@ -18,7 +18,28 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ruby ruby-minitest rake build-essential
       - run: rake policy_test
       - run: ruby diagnostics/check-public-tree.rb
-      - run: ruby diagnostics/check-public-history.rb
+      - name: Audit real commit histories
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            ruby diagnostics/check-public-history.rb
+            exit
+          fi
+          # The default PR checkout is GitHub's synthetic merge commit.
+          # Exclude only that commit, and audit both actual parent histories.
+          test "$(git rev-parse HEAD^1)" = "$PR_BASE_SHA"
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD_SHA"
+          audit_dir="$(mktemp -d "$RUNNER_TEMP/citron-history.XXXXXX")"
+          git worktree add --detach "$audit_dir" "$PR_HEAD_SHA"
+          trap 'git worktree remove --force "$audit_dir"' EXIT
+          (cd "$audit_dir" && ruby diagnostics/check-public-history.rb)
+          if ! git merge-base --is-ancestor "$PR_BASE_SHA" "$PR_HEAD_SHA"; then
+            git -C "$audit_dir" checkout --detach "$PR_BASE_SHA"
+            (cd "$audit_dir" && ruby diagnostics/check-public-history.rb)
+          fi
       - run: |
           bash -n deployment/rx9070/serve-ordinary.sh
           bash -n deployment/rx9070/ordinary-env.sh
