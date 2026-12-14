@@ -1,0 +1,21 @@
+# Synthetic continuation fixture for a generated Python data catalog.
+# Complete the catalog in strictly ascending order through item_0999.
+# Use exactly the same syntax and zero padding for every entry.
+# This intentionally predictable sequence tests high draft acceptance, not model quality.
+CATALOG = [
+    ("item_0000", 0, "ready"),
+    ("item_0001", 1, "ready"),
+    ("item_0002", 2, "ready"),
+    ("item_0003", 3, "ready"),
+    ("item_0004", 4, "ready"),
+    ("item_0005", 5, "ready"),
+    ("item_0006", 6, "ready"),
+    ("item_0007", 7, "ready"),
+    ("item_0008", 8, "ready"),
+    ("item_0009", 9, "ready"),
+    ("item_0010", 10, "ready"),
+    ("item_0011", 11, "ready"),
+    ("item_0012", 12, "ready"),
+    ("item_0013", 13, "ready"),
+    ("item_0014", 14, "ready"),
+    ("item_0015", 15, "ready"),
