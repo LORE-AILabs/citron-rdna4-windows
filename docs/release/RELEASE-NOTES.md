@@ -1,5 +1,7 @@
 # Citron-RDNA4 0.1.0-beta.1 — draft notes
 
-Not approved for publication. Focused Linux/RADV RX 9070 ordinary text inference, 16K/32K/64K contexts, exact tested GGUF and PLE pair, native Vulkan, local OpenAI-compatible API, memory guards and monitoring. DFlash2/PF08/128K/256K experimental; no active KV streaming. See [status](STATUS.md), [benchmark](../../benchmark.md) and [setup](../GETTING-STARTED.md). Source-only, MIT engine attribution preserved. Model files obtained separately.
+Not approved for publication. Focused Linux/RADV RX 9070 ordinary text inference with 16K/32K/64K contexts, the exact tested GGUF and PLE pair, native Vulkan, loopback OpenAI-compatible API, memory guards, prompt cache and monitoring. DFlash2/PF08/128K/256K remain experimental; no active KV streaming. Source-only with upstream MIT attribution; model files obtained independently.
 
-Before release: verify all mandatory gates on the immutable candidate, prepare source archive and SHA256SUMS, verify pinned dependencies and include recursive clone instructions. Do not publish until maintainer approves; use prerelease designation.
+Reported RX 9070 evidence: near-capacity 32K/64K prefill 3776/3779 tok/s, decode 165.6/164.3 tok/s; enhanced 64K short-prompt soak 843 completed requests, zero failed, one intentional cancellation, no sampled VRAM/GTT growth. These are historical physical observations, not universal performance guarantees. Selected batch top-1 parity passed; CPU/GPU reference differences remain under investigation.
+
+See [status](STATUS.md), [benchmark](../../benchmark.md), [setup](../GETTING-STARTED.md), [closure procedure](CLOSE-RELEASE.md), and [third-party notices](THIRD-PARTY.md). Requires final immutable-candidate CI, clean target install, physical integration/correctness closure, privacy review and explicit maintainer approval. Source archive omits submodules; recursive clone of the verified commit is required.

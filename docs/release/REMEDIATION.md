@@ -29,3 +29,7 @@ Hosting privacy: old unreachable commit objects may remain available even after 
 ### New targeted diagnostics
 
 After a clean build, run `ruby diagnostics/check-ordinary-batch.rb --gpu "$CITRON_GPU" "$CITRON_MODEL" diagnostics/fixtures/fixed-23-tokens.bin` in a clean ordinary environment. This uses the ordinary HTTP graph with a 20-candidate audit head, compares teacher-forced scalar/32/4096 paths, and reports dispatch widths, candidate margins and differences. The 4097-token cyclic extension actually exercises the wide batch. It is not full-vocabulary CPU equivalence, nor a substitute for diverse prompts or exact production greedy output. `bash diagnostics/beta-guard-recovery.sh` tests artificial planner-budget rejection and fresh-process recovery; it is not a live same-process transient allocation test. Neither new GPU diagnostic has been executed by the repository-side review.
+
+## Follow-up
+
+Physical batch audit, controlled recovery, 32K/64K API and enhanced soak results are recorded in [STATUS.md](STATUS.md). Use [CLOSE-RELEASE.md](CLOSE-RELEASE.md) for outstanding gates. The updated launcher and acceptance driver isolate experimental environment settings.

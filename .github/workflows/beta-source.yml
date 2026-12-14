@@ -11,17 +11,12 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y ruby
       - name: Package candidate source and provenance
         shell: bash
         run: |
-          set -euo pipefail
-          version=$(cat VERSION)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
-          mkdir -p dist
-          git archive --format=tar --prefix="citron-rdna4-$version/" HEAD | gzip -n > "dist/citron-rdna4-$version.tar.gz"
-          git rev-parse HEAD > dist/COMMIT
-          git submodule status --recursive > dist/SUBMODULES
-          (cd dist && sha256sum *.tar.gz COMMIT SUBMODULES > SHA256SUMS)
+          bash diagnostics/package-beta-source.sh dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: unapproved-beta-source

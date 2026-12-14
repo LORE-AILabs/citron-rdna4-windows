@@ -1,4 +1,4 @@
-> Historical local execution report, preserved for evidence. Independent review of 9c7e72a found that R3/R4/R5 are not fully closed; current state is in [STATUS.md](STATUS.md) and [REMEDIATION.md](REMEDIATION.md). The old soak validator had a runtime import error; the reported physical soak must not be equated to a passing current acceptance driver. Current reviewed-SHA CI passed; publication remains blocked. The regenerated fixture does not establish historical numerical improvement.
+> Historical report. For subsequent physical recovery, API and enhanced soak evidence, use the current [status](STATUS.md). This report is not the final gate decision.
 
 # Citron-RDNA4 — final validation (0.1.0-beta.1)
 

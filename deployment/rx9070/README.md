@@ -8,7 +8,7 @@ Follow [getting started](../../docs/GETTING-STARTED.md) and [model setup](../../
 | 32K | deployment/rx9070/serve-ordinary.sh 32768 4096 |
 | 64K | deployment/rx9070/serve-ordinary.sh 65536 4096 |
 
-Default port 8083; supply optional third argument for another port. All advertise qwen4-35b-a3b-rdna4 and use host staging, guard >=512 MiB, two sessions and 4096 MiB host cache payload budget. Stop other engines; only one active inference.
+Default port 8083; supply optional third argument for another port. All advertise qwen4-35b-a3b-rdna4 and use host staging, fixed 512 MiB guard and reserve, two sessions and 4096 MiB host cache payload budget. Stop other engines; only one active inference.
 
 ## llama-swap
 
@@ -33,3 +33,5 @@ curl -fsS http://127.0.0.1:8083/metrics
 ```
 
 Health is HTTP-only; graph_ready indicates allocation/binding, not a fit guarantee. No built-in authentication; bind loopback or protect via authenticated proxy. See [monitoring semantics](../../docs/rx9070/HTTP-MONITORING.md), [troubleshooting](../../docs/TROUBLESHOOTING.md). DFlash2 and 128K intentionally absent from ordinary proxy config; see [experimental guide](../../docs/rx9070/EXPERIMENTAL.md).
+
+Ordinary launchers discard inherited experimental `CITRON_*` flags. The dedicated acceptance driver preserves only its documented inputs. See [release closure](../../docs/release/CLOSE-RELEASE.md) for live switching and source packaging.

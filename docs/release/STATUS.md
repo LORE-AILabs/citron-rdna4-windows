@@ -1,19 +1,25 @@
-# Beta release status
+# Beta release status — 2026-12-14
 
 **BLOCKED — 0.1.0-beta.1 candidate; no publication.**
 
-Reviewed main: 9c7e72a1d47eb3db01b58e18b2015155f1962305. [Portable and native CI passed](https://github.com/tmasabari/citron-rdna4/actions/runs/49256792252): 42 portable Ruby runs / 87,781 assertions, 27 C assertions, 97 SPIR-V validations, no failures. The physical acceptance report covers the unchanged inference engine. Repository-side remediation is not new hardware evidence.
+Reviewed source: 81dd3bd73f3f4edd7136d38533dc762c710d8f3c; [portable and native CI passed](https://github.com/tmasabari/citron-rdna4/actions/runs/49289371172). The new release-closure tooling changes deployment and diagnostics only. Physical results below were reported by the maintainer on the same inference implementation; exact runtime source/model hashes were not captured in the later supplied excerpts. Do not represent them as a complete immutable-candidate run.
 
-| Gate | Reviewed state |
+| Gate | State |
 |---|---|
-| R0 | Partial: reachable history clean; old unreachable metadata exposure needs hosting-side handling |
-| R1 | CI build passes; final changed-tree CI and clean-device install pending |
-| R2 | Blocked: same-fixture CPU/GPU 21/23 and batch consistency not resolved |
-| R3 | Conditional: reported near-limit and sustained generation passed; explicit guard rejection and recovery outstanding |
-| R4 | Partial: reported 786-request soak and smoke passed; strict counter evidence, rewind/edit, llama-swap switching outstanding |
-| R5 | Partial: CI passed at reviewed SHA; source artifact/checksum and final privacy review pending |
-| R6 | Blocked; no tag or release |
+| R0 | Partial: independent sanitized reachable history; historical unreachable objects require hosting-side review |
+| R1 | Reviewed-SHA CI passed; clean-device install and new candidate CI pending |
+| R2 | Blocked: six selected final-position scalar/batch top-1 comparisons passed; historical CPU/GPU 21/23 unresolved, logits differ; diverse production-path/CPU comparison pending |
+| R3 | Physical near-limit and 4096-output benchmarks previously passed; two controlled planner rejections/fresh-process recoveries passed with exact output parity. Actual same-process allocation failure not tested |
+| R4 | 32K/64K API smoke and enhanced 64K soak passed; final 16K API and exclusive llama-swap switching pending |
+| R5 | Source-only dependency root notices reviewed, prior CI passed; final candidate source/checksum, CI and privacy verification pending |
+| R6 | Blocked until mandatory gates close and maintainer explicitly approves publication |
 
-[Physical report](FINAL-VALIDATION.md), [benchmark](../../benchmark.md), [review closure plan](REMEDIATION.md), [mandatory contract](BETA.md). DFlash2, PF08, 128K/256K and active KV streaming remain experimental/deferred. Do not treat an unmatched Strata comparison as mandatory ordinary engine correctness. No relaxation of numerical thresholds or memory guards.
+## Physical evidence summary
 
-Ordinary reported medians: 16K/32 batch 920 PP and 167.322 TG; 32K/4096 3776.2/165.606; 64K/4096 3779.0/164.348; 21808 fresh plus 4096 output 3761.1/167.154. Actual board headroom at least 1505 MiB in the reported table. Raw evidence stays local.
+- Ordinary 16K/32K/64K near-capacity medians: 920/167.322, 3776.2/165.606, 3779.0/164.348 prefill/decode tok/s respectively. 21808 input / 4096 output: 3761.1/167.154 tok/s. Historical physical runs; raw evidence stays local.
+- Exact synthetic 23-token fixture SHA256 `328338bc8cdcf1289572c30eb3f432b02e05f3c2ff104d2a511b62ee7ccf3c40`. Nine physical probes at lengths 23, 33, 4097; six final-position top-1 comparisons agree. Minimum top-20 overlap 17/20, maximum common-logit delta 1.37077; not byte-identical. 4097-token cyclic fixture dispatched 4096-wide. Does not resolve the CPU-reference discrepancy or production greedy parity across all positions.
+- Artificial 512 MiB planner budget rejected; normal baseline and fresh-process recovery produced nonempty identical text in two independent runs. Not a live same-process Vulkan allocation test.
+- Ordinary 32K and 64K both passed cache/edit/rewind and monitoring/API smoke; status confirmed draft disabled. Both reused 31/32 prompt tokens; cold/warm prefill 139.02/7.65 ms (32K), 131.34/7.63 ms (64K). Short requests, not sustained performance benchmarks.
+- 64K enhanced soak: 1805.81 seconds, 843 completed requests, 844 started, 0 failed, 1 intentional cancellation, 281 samples. All sampled graphs ready, idle, zero queue, ordinary mode. Sampled VRAM 15518420992 bytes and GTT 292319232 bytes unchanged; RSS range 164488 KiB, late median growth -2912 KiB. Cold/warm greedy parity passed throughout. No observed progressive leak in this short-prompt, two-session workload; not sustained full-context inference or a universal leak proof.
+
+See [physical report](FINAL-VALIDATION.md), [benchmark](../../benchmark.md), [closure procedure](CLOSE-RELEASE.md), [mandatory contract](BETA.md). DFlash2/PF08/128K/256K and active KV streaming remain experimental/deferred. No numerical threshold relaxation or unsupported performance claim.

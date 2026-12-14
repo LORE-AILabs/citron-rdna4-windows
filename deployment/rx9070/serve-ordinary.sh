@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 
 set -euo pipefail
@@ -33,18 +32,8 @@ esac
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 
-# Isolate beta from inherited experimental settings.
-while IFS= read -r key; do
-    case "$key" in
-        CITRON_MODEL|CITRON_GPU) ;;
-        CITRON_*) unset "$key" ;;
-    esac
-done < <(compgen -e)
-
-# Verified ordinary beta baseline.
-export CITRON_HOST_STAGING=1
-export CITRON_VRAM_GUARD_MIB=512
-export CITRON_VRAM_RESERVE_MIB=512
+source "$root/deployment/rx9070/ordinary-env.sh"
+citron_ordinary_environment CITRON_MODEL CITRON_GPU
 
 echo "Starting Citron-RDNA4 ordinary beta"
 echo "Context: $context"

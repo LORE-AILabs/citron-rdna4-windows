@@ -21,6 +21,9 @@ jobs:
       - run: ruby diagnostics/check-public-history.rb
       - run: |
           bash -n deployment/rx9070/serve-ordinary.sh
+          bash -n deployment/rx9070/ordinary-env.sh
+          bash -n diagnostics/package-beta-source.sh
+          ruby -cw diagnostics/beta-swap-smoke.rb
           bash -n diagnostics/beta-acceptance.sh
           ruby -c diagnostics/beta-api-smoke.rb
           ruby -cw diagnostics/beta-soak.rb

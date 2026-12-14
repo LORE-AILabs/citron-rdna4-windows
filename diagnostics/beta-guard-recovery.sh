@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 
 set -euo pipefail
@@ -7,9 +6,8 @@ cd "$(dirname -- "$0")/.."
 : "${CITRON_MODEL:?Set verified first shard}"
 : "${CITRON_GPU:?Set RX 9070 Vulkan index}"
 
-export CITRON_HOST_STAGING=1
-export CITRON_VRAM_GUARD_MIB="${CITRON_VRAM_GUARD_MIB:-512}"
-export CITRON_VRAM_RESERVE_MIB="${CITRON_VRAM_RESERVE_MIB:-512}"
+source deployment/rx9070/ordinary-env.sh
+citron_ordinary_environment CITRON_MODEL CITRON_GPU
 
 mkdir -p build
 out=$(mktemp -d "$PWD/build/guard-recovery.XXXXXX")

@@ -17,7 +17,7 @@ A lightweight, native Vulkan inference engine for local AI agents and developer 
 - **Fast experimental decoding:** DFlash2 and eight-token committed prefill (PF08) with selected physical parity checks.
 - **Simple deployment:** native CLI, local HTTP API, optional browser UI and llama-swap profiles.
 
-**0.1.0-beta.1 candidate — unpublished.** Native and portable CI passed on the reviewed 9c7e72a snapshot. Ordinary physical tests completed on the unchanged inference engine; correctness, guard recovery and full integration sign-off remain open.
+**0.1.0-beta.1 candidate — unpublished.** Reviewed source CI passed; controlled recovery, 32K/64K API validation and the enhanced 843-request 64K soak passed on the ordinary engine. Numerical reference investigation, final integration and publication gates remain open. See the [release status](docs/release/STATUS.md).
 
 ## Performance on RX 9070
 

@@ -2,6 +2,8 @@
 # Local GPU-only release gate driver; never publishes or kills unrelated processes.
 set -euo pipefail
 cd "$(dirname -- "$0")/.."
+source deployment/rx9070/ordinary-env.sh
+citron_ordinary_environment CITRON_MODEL CITRON_GPU CITRON_DRM_CARD CITRON_PROMPT_16K CITRON_PROMPT_32K CITRON_PROMPT_64K CITRON_PROMPT_22K CITRON_BETA_PORT
 : "${CITRON_MODEL:?Set validated first GGUF shard path}"
 : "${CITRON_GPU:?Set verified discrete Vulkan index}"
 : "${CITRON_DRM_CARD:?Set corresponding /sys/class/drm/cardN}"
@@ -23,10 +25,7 @@ export CITRON_DRM_CARD
 [[ "$CITRON_MODEL" == *-00001-of-00002.gguf ]]
 shard2="${CITRON_MODEL%-00001-of-00002.gguf}-00002-of-00002.gguf"
 [[ -r "$CITRON_MODEL" && -r "$shard2" ]]
-git diff --quiet && git diff --cached --quiet || { echo 'Commit source changes before validating' >&2; exit 1; }
-export CITRON_HOST_STAGING="${CITRON_HOST_STAGING:-1}"
-export CITRON_VRAM_GUARD_MIB="${CITRON_VRAM_GUARD_MIB:-512}"
-export CITRON_VRAM_RESERVE_MIB="${CITRON_VRAM_RESERVE_MIB:-512}"
+[[ -z "$(git status --porcelain --untracked-files=normal)" ]] || { echo 'Commit source changes before validating' >&2; exit 1; }
 ruby -r ./lib/citron/release_policy -e 'Citron::ReleasePolicy.configure!(context:32768,batch:4096,draft:nil,looped:nil,langfix:false,experimental:false,host:"127.0.0.1",allow_remote:false)'
 reserve=$(ruby -e 'puts ARGV.map { |v| Integer(v,10) }.max' "$CITRON_VRAM_RESERVE_MIB" "$CITRON_VRAM_GUARD_MIB")
 port="${CITRON_BETA_PORT:-8083}"
