@@ -10,7 +10,15 @@ cd "$(dirname -- "$0")/.."
 : "${CITRON_PROMPT_64K:?Set synthetic near-64K raw prompt fixture}"
 : "${CITRON_PROMPT_22K:?Set synthetic 20K-24K raw prompt capable of 4096 output}"
 [[ "$CITRON_GPU" =~ ^[0-9]+$ ]]
-[[ -r "$CITRON_DRM_CARD/device/mem_info_vram_total" ]]
+# Accept either the sysfs board directory or the /dev/dri/cardN node; the
+# matrix and the sampler both expect the sysfs directory with device counters.
+drm_name=$(basename -- "$CITRON_DRM_CARD")
+if [[ -f "/sys/class/drm/$drm_name/device/vendor" ]]; then
+  CITRON_DRM_CARD="/sys/class/drm/$drm_name"
+fi
+[[ "$(cat "$CITRON_DRM_CARD/device/vendor" 2>/dev/null)" == "0x1002" ]] || { echo 'DRM card is not an AMD device' >&2; exit 2; }
+[[ -r "$CITRON_DRM_CARD/device/mem_info_vram_total" ]] || { echo 'Missing VRAM counters for DRM card' >&2; exit 2; }
+export CITRON_DRM_CARD
 [[ "$CITRON_MODEL" == *-00001-of-00002.gguf ]]
 shard2="${CITRON_MODEL%-00001-of-00002.gguf}-00002-of-00002.gguf"
 [[ -r "$CITRON_MODEL" && -r "$shard2" ]]
@@ -90,6 +98,19 @@ for entry in '16384 32' '32768 4096' '65536 4096'; do
   ruby diagnostics/beta-api-smoke.rb "http://127.0.0.1:$port" | tee "$out/monitoring-$context.json"
   if [[ "$context" == 65536 ]]; then
     ruby diagnostics/beta-soak.rb "http://127.0.0.1:$port" "$pid" "$CITRON_DRM_CARD" | tee "$out/soak.jsonl"
+    ruby -rsjson -e '
+      rows = File.readlines(ARGV[0]).map { |l| JSON.parse(l) }.select { |r| r["event"] == "sample" }
+      last = rows.last
+      abort "soak did not reach 50 requests" unless last && last["requests"] >= 50
+      abort "soak did not run for 30 minutes" unless last && last["seconds"] >= 1800
+      abort "soak final outcome not completed" unless last && last["status"]["last_outcome"] == "completed"
+      vram = rows.map { |r| r["memory"]["vram_bytes"] }
+      rss = rows.map { |r| r["memory"]["rss_kib"] }
+      abort "VRAM drift exceeds 256 MiB" if vram.max - vram.min > 256 * 1024 * 1024
+      abort "RSS drift exceeds 1 GiB" if rss.max - rss.min > 1024 * 1024
+      puts format("Soak memory trend OK: %d samples, %d requests, VRAM drift %.1f MiB, RSS drift %.1f MiB",
+                  rows.size, last["requests"], (vram.max - vram.min) / 1024.0 / 1024.0, (rss.max - rss.min) / 1024.0)
+    ' "$out/soak.jsonl"
   fi
   cleanup
 done
