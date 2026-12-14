@@ -88,4 +88,23 @@ class DFlashVerificationTest < Minitest::Test
     assert_in_delta 0.5,accepted.to_f/trials,0.015
   end
 
+  def test_sampled_rejection_with_nucleus_and_min_p_filters
+    q = {1=>0.1, 2=>0.65, 3=>0.25}
+    row = [1,Math.log(0.6),2,Math.log(0.3),3,Math.log(0.1)].pack('L<e'*3)
+    sampler = Citron::Sampling.new(temperature:1,top_p:0.85,min_p:0.2)
+    expected = sampler.target(row)
+    assert_equal [1,2],expected.keys
+    rng = Random.new(902)
+    counts = Hash.new(0)
+    trials = 30_000
+    trials.times do
+      id = Citron::Sampling.draw(q,rng)
+      keep,correction, = V.accept([[id,q]],sampler,rng) { |_| row }
+      counts[keep == 1 ? id : correction] += 1
+    end
+    assert_equal 0, counts[3], 'filtered target must never output the excluded token'
+    assert_in_delta 2.0/3, counts[1].to_f/trials, 0.015
+    assert_in_delta 1.0/3, counts[2].to_f/trials, 0.015
+  end
+
 end
