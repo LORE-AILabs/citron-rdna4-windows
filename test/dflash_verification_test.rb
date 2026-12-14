@@ -65,4 +65,27 @@ class DFlashVerificationTest < Minitest::Test
       assert_equal 1+actual.first,target.inputs.size
     end
   end
+  # Correction must reproduce the target probability even when the draft's
+  # top-16 proposal distribution q is very different. Same-seed output
+  # identity is not required for sampled speculative decoding.
+  def test_sampled_rejection_correction_preserves_target_distribution
+    q = {1=>0.2, 2=>0.7, 3=>0.1}
+    p = {1=>0.7, 2=>0.2, 3=>0.1}
+    row = p.flat_map { |id,prob| [id,Math.log(prob)] }.pack('L<e'*p.size)
+    sampler = Citron::Sampling.new(temperature:1.0,top_p:1.0,min_p:0.0)
+    rng = Random.new(901)
+    counts = Hash.new(0)
+    accepted = 0
+    trials = 30_000
+    trials.times do
+      id = Citron::Sampling.draw(q,rng)
+      keep,correction, = V.accept([[id,q]],sampler,rng) { |_| row }
+      accepted += keep
+      counts[keep == 1 ? id : correction] += 1
+    end
+    assert_equal trials,counts.values.sum
+    p.each { |id,prob| assert_in_delta prob,counts[id].to_f/trials,0.015 }
+    assert_in_delta 0.5,accepted.to_f/trials,0.015
+  end
+
 end
