@@ -1,3 +1,6 @@
+#if defined(CITRON_MP00_SOA) && !defined(CITRON_MP00_DIAGNOSTIC)
+#error MP00 SoA requires explicit diagnostic opt-in
+#endif
 #if defined(CITRON_MP00_SOA) && defined(RDNA4_STREAM_GRID)
 #error MP00 SoA diagnostic cannot use the stream-grid variant
 #endif
