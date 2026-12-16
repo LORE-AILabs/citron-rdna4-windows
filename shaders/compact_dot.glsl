@@ -1,3 +1,6 @@
+#if defined(CITRON_MP00_SOA) && defined(RDNA4_STREAM_GRID)
+#error MP00 SoA diagnostic cannot use the stream-grid variant
+#endif
 #ifndef WEIGHT_DATA
 #include "private_words.glsl"
 #define WEIGHT_DATA private_words
@@ -37,8 +40,31 @@ void load_grid(uint weight,uint fmt,uint idx,out QuantBlock block) {
     lo=WEIGHT_DATA[tile+lane]; signs=WEIGHT_DATA[tile+32+lane]; hi=three ? WEIGHT_DATA[tile+64+lane] : 0;
     header=gg_half(meta,2*(lane/8));
 #else
-    uint lo=WEIGHT_DATA[tile+lane], signs=WEIGHT_DATA[tile+32+lane],hi=three ? WEIGHT_DATA[tile+64+lane] : 0;
-    uint header=gg_half(meta,2*(lane/8)),grid;
+    uint lo,signs,hi,header,grid;
+#ifdef CITRON_MP00_SOA
+    if(fmt!=G_IQ3XXS)
+#endif
+    {
+        lo=WEIGHT_DATA[tile+lane]; signs=WEIGHT_DATA[tile+32+lane];
+        hi=three ? WEIGHT_DATA[tile+64+lane] : 0;
+        header=gg_half(meta,2*(lane/8));
+    }
+#endif
+#ifdef CITRON_MP00_SOA
+    // Only enabled by the isolated projection diagnostic. p.rows is the
+    // complete packed matrix height; idx is the existing row-major group.
+    if(fmt==G_IQ3XXS) {
+        uint blocks=p.cols/32, row=idx/blocks, col=idx%blocks;
+        uint b=p.cols/256, groups=(p.rows/4)*b;
+        uint g=(row/4)*b+col/8, l=(row%4)*8+col%8;
+        uint q=weight+64*g+2*l;
+        lo=WEIGHT_DATA[q]; hi=WEIGHT_DATA[q+1];
+        uint aux=WEIGHT_DATA[weight+64*groups+32*g+l];
+        signs=0;
+        [[unroll]] for(uint j=0;j<4;j++)
+            signs|=(((aux>>(7*j))&127u)|(((aux>>(28+j))&1u)<<7))<<(8*j);
+        header=gg_half(weight+96*groups+2*g,2*(row%4));
+    }
 #endif
     if(fmt==G_IQ3S || fmt==G_IQ2S) {
         uint sc=three ? (gg_byte(meta,40+lane/2)>>(4*(lane%2)))&15 : gg_byte(meta,40+lane);
