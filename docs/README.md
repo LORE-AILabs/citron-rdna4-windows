@@ -31,4 +31,5 @@ The following records describe prior development, including rejected experiments
 - [Engineering ledger](rx9070/STATUS.md), [review](rx9070/LOCAL-EXECUTION-REVIEW.md), [historical gate design](rx9070/IMPLEMENTATION.md)
 - [DFlash2 parity](rx9070/DFLASH-RDNA4-PARITY.md), [prefill research](rx9070/RDNA4-PREFILL-OPTIMIZATION.md), [PF06–PF08 research](rx9070/PF06-PF08-OPTIMIZATION.md), [PF08 correction](rx9070/PF08-CORRECTNESS.md)
 - [KV streaming design — not implemented](rx9070/KV-STREAMING-DESIGN.md), [historical handover](rx9070/CONSOLIDATED-HANDOVER.md)
+- [MP00 native modelpack research](rx9070/RDNA4-NATIVE-MODELPACK-RESEARCH.md), [MP00-F validation and disposition](rx9070/results/2026-12-16-mp00-f-validation.md) — SoA L2 frozen; retain L0
 - [Upstream RDNA3 benchmark archive](https://github.com/kazuho/citron/blob/1dae5ce55c21ef3165d47774005605222fc0f6f6/benchmark.md)

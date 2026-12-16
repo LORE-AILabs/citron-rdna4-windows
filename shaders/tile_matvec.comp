@@ -2,7 +2,19 @@
 #extension GL_EXT_control_flow_attributes : require
 #extension GL_EXT_integer_dot_product : require
 #extension GL_KHR_shader_subgroup_clustered : require
-layout(local_size_x=128) in;
+#ifdef CITRON_MP00_DIAGNOSTIC
+#extension GL_KHR_shader_subgroup_basic : require
+#endif
+#ifndef CITRON_MP00_THREADS
+#define CITRON_MP00_THREADS 128
+#endif
+#if CITRON_MP00_THREADS != 128 && CITRON_MP00_THREADS != 256
+#error Unsupported MP00 workgroup size
+#endif
+#if defined(CITRON_MP00_SOA) && (defined(EXPERT_TILE) || defined(EXPERT_PAIRS) || defined(DFLASH_TARGET_HEAD) || defined(PARTIAL_WINDOW))
+#error MP00 SoA is restricted to the standalone projection
+#endif
+layout(local_size_x=CITRON_MP00_THREADS) in;
 layout(binding=0,std430) buffer Arena { uint w[]; };
 layout(constant_id=0) const uint first_format=1;
 layout(constant_id=1) const uint second_format=0;
@@ -21,8 +33,13 @@ void main() {
     uint group=gl_WorkGroupID.y*gl_NumWorkGroups.x+gl_WorkGroupID.x;
     uint token=(group%gl_NumWorkGroups.y)*TOKEN_TILE;
     uint width=(first_format&1024u)!=0 ? 8 : (first_format&512u)!=0 ? 16 : 32;
+#ifdef CITRON_MP00_DIAGNOSTIC
+    // Fail closed if diagnostic is misconfigured. A non-wave32 implementation
+    // must not be accepted merely because its arithmetic happens to match.
+    if(gl_SubgroupSize!=32u || (first_format&255u)!=50u || (first_format&256u)!=0u || second_format!=0u) return;
+#endif
     uint lane=gl_LocalInvocationID.x%width;
-    uint row=(128/width)*(group/gl_NumWorkGroups.y)+gl_LocalInvocationID.x/width;
+    uint row=(gl_WorkGroupSize.x/width)*(group/gl_NumWorkGroups.y)+gl_LocalInvocationID.x/width;
 
     bool expert=(first_format&256u)!=0;
     uint slot=expert ? gl_WorkGroupID.z : 0;
@@ -33,7 +50,7 @@ void main() {
     [[unroll]] for(uint t=0;t<TOKEN_TILE;t++) jobs[t]=w[offset+t];
     if(jobs[0]==0xffffffffu) return;
     uint expert_id=w[p.ids+jobs[0]];
-    row=(128/width)*gl_WorkGroupID.x+gl_LocalInvocationID.x/width;
+    row=(gl_WorkGroupSize.x/width)*gl_WorkGroupID.x+gl_LocalInvocationID.x/width;
 #elif defined(EXPERT_PAIRS)
     uint rank=gl_WorkGroupID.z*gl_NumWorkGroups.y+gl_WorkGroupID.y;
     job=w[p.order+rank];
@@ -45,7 +62,7 @@ void main() {
         second_job=w[p.order+rank+1];
         paired=w[p.ids+second_job]==expert_id;
     }
-    row=(128/width)*gl_WorkGroupID.x+gl_LocalInvocationID.x/width;
+    row=(gl_WorkGroupSize.x/width)*gl_WorkGroupID.x+gl_LocalInvocationID.x/width;
 #else
     uint expert_id=expert ? w[p.ids+job] : 0;
 #endif

@@ -1,0 +1,11 @@
+# MP00-F integrated opt-in prototype
+
+This first commit implements the safe isolated portion of P01/P02: reference pack/unpack, shared IQ3 metadata loader, existing tile_matvec arithmetic and subgroup width sweep, portable tests and explicit GPU diagnostic. No production tensor is repacked. P03/P04 (expert verification and routed prefill) and full graph loader/ABI wiring remain pending; do not enable L2 in server. No external kernels copied. The reference Ruby packer is intentionally bounded to 256 MiB and not a production weight compiler.
+
+Run ruby test/iq3_soa_test.rb, then JOBS=8 rake compile. Stop competing engines. Run ruby diagnostics/mp00-soa-projection.rb --gpu "$CITRON_GPU" --model "$CITRON_MODEL" --rows 512 --repeats 7. Local logs only. The driver compiles diagnostic variants and validates SPIR-V; checks byte inverse and exact GPU output at identical subgroup/workgroup geometry; reports GPU timestamps. Compare width 8/16/32 and threads 128/256 independently; different reductions may differ. Warm repeated projection is not DRAM saturation or end-to-end throughput. Use actual model shape census, route replay and full verification before promotion. No physical or full build validation performed here. Main and beta defaults unchanged. Identity rewrite remains maintainer responsibility per prior authorization.
+
+Existing shader macro is disabled unless explicitly compiled by the diagnostic. Never mix L2 and L0 tensor bytes. Do not use CITRON_MP00_SOA with RDNA4_STREAM_GRID until shared loader is adapted and tested. No native HIP migration, new container, or requantization.
+
+## Validation outcome (2026-12-16)
+
+The isolated prototype and harness are numerically correct within tested scope, but SoA did not demonstrate a performance advantage in the warm repeated projection benchmark: 23/24 paired comparisons regressed, and best-config L0 beat best-config L2 on both full expert shapes. MP00-G therefore retains L0 and freezes L2 SoA; MP01 integration is not justified. The production 256K launcher smoke passed as regression evidence only. See [MP00-F validation and disposition](results/2026-12-16-mp00-f-validation.md). Research commit identity metadata was rewritten to GitHub noreply; no server layout flag was enabled.
