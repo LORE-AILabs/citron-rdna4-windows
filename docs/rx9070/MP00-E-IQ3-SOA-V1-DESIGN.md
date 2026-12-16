@@ -1,6 +1,6 @@
 # MP00-E — gfx1201 IQ3-SoA V1 design
 
-Date 2026-12-16. Design baseline 6b47695b088df608c0fa6a7b24e8c8b536dcaa89. Scope: reversible physical layout for IQ3_XXS, not new quantization. RX 9070 non-XT 56 CU, 16 GiB. MP00-A–D evidence in MP00-A-D-RDNA4-NATIVE-STUDY.md. No runtime changes. Experimental ABI proposal; not selected production format until MP00-F/G. Prior authorization permits research commits; maintainer will rewrite identity metadata locally.
+Date 2026-12-16. Design baseline 6b47695b088df608c0fa6a7b24e8c8b536dcaa89. Scope: reversible physical layout for IQ3_XXS, not new quantization. RX 9070 non-XT 56 CU, 16 GiB. MP00-A–D evidence in MP00-A-D-RDNA4-NATIVE-STUDY.md. No runtime changes. Experimental ABI proposal; not selected production format until MP00-F/G. Prior authorization permitted research commits; identity metadata was rewritten to GitHub noreply during closure.
 
 ## 1. Constraints and decisions
 
