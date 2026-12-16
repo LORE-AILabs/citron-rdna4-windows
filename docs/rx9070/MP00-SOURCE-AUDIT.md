@@ -35,4 +35,4 @@ Stop competing GPU engines. Use exact source/gitlinks, pinned target, resolved P
 
 Reference profiling: https://docs.vulkan.org/guide/latest/profiling.html ; https://gpuopen.com/rgp/ . Do not substitute HIP profiler for Vulkan workload. Existing beta and EX05/EX06 gates unchanged. No new model downloads or external source imports.
 
-Privacy: maintainer authorizes documentation commit now and will squash/rewrite later. Connector cannot set identity. Do not claim history is sanitized. Keep evidence local; run privacy checks before corrected push.
+Privacy: research commit identities were rewritten to public GitHub noreply metadata during closure; the branch public-history guard passes. Raw evidence remains local; hosting-side review of older copies remains separate. Ordinary beta and EX05/EX06 gates are unchanged.

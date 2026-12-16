@@ -1,6 +1,6 @@
 # RDNA4 Native ModelPack and Decode Acceleration — Research Context
 
-Date: 2026-12-16. Branch: research/rdna4-native-modelpack. Status: proposed research, documentation only, not a production support or release claim.
+Date: 2026-12-16. Branch: research/rdna4-native-modelpack. Status: MP00 research completed through the MP00-G decision (retain L0 compact layout; freeze L2 SoA; do not proceed to MP01). The isolated MP00-F prototype is numerically correct within tested scope but showed no performance advantage; see [MP00-F validation and disposition](results/2026-12-16-mp00-f-validation.md). No production layout enablement or release claim.
 
 ## Mission and constraints
 
@@ -92,6 +92,8 @@ Benchmark controls: immutable source/dependencies, exact model/draft/PLE hashes,
 - Strata: https://github.com/BlockYugaLabs/Strata/blob/main/docs/AMD_HIP.md
 - Strata MXFP4 lead: https://github.com/dardeaw/strata-mxfp4-rdna
 
-## Handover
+## Status and handover (2026-12-16)
 
-Start MP00 only: read AGENTS.md and release docs, audit source and reference commits, inventory existing packing and hot kernels, propose minimum experiment and matched baseline. Keep research opt-in and main unchanged. No implementation or tests performed in this documentation change. References and external claims require verification; no hardware evidence generated. Do not publish or tag.
+MP00-A–D static study, MP00-E design, and the isolated MP00-F prototype/harness are complete. MP00-G retains the existing L0 compact layout and freezes L2 SoA; MP01 production integration is not justified by current evidence. Host tests, full build, SPIR-V validation/guards, main-shader binary equivalence, isolated GPU parity and a short configured-256K launcher smoke passed; warm projection performance regressed in 23/24 paired comparisons and even best-config L2 lost to best-config L0 on both full expert shapes. Evidence and limits are in [MP00-F validation and disposition](results/2026-12-16-mp00-f-validation.md).
+
+If research resumes, prioritize existing L0 hot-path profiling, shared reconstruction, expert-route profiling, DFlash2 verification efficiency and IQ3_S analysis; if revisiting SoA, use a cache-evicted multi-expert benchmark rather than repeating the 392 KiB projection test. Keep engine defaults, guards and the focused beta contract unchanged. No production SoA wiring, new container, requantization or backend rewrite is authorized by this result. Do not publish or tag based on this research.
