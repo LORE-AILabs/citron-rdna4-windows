@@ -6,6 +6,7 @@ require_relative 'chat'
 require_relative 'prompt_cache'
 require_relative 'inference_diagnostics'
 require_relative 'monitoring'
+require_relative 'request_policy'
 
 module Citron
   class Server
@@ -159,6 +160,7 @@ module Citron
                  return error(res, 415, 'Expected application/json') unless req['content-type'].to_s.split(';').first == 'application/json'
                  data = JSON.parse(req.body.to_s)
                  raise ArgumentError, 'expected a JSON object' unless data.is_a?(Hash)
+                 data = RequestPolicy.normalize(data)
                  return error(res, 404, 'Unknown model', 'model_not_found') if data['model'] && !known_model?(data['model'])
                  return completion(res, data, route == '/v1/chat/completions', req['x-conversation-id'])
                else return error(res, 404, 'Unknown endpoint')
@@ -167,6 +169,9 @@ module Citron
       res.body = JSON.generate(result)
     rescue JSON::ParserError
       error(res, 400, 'Invalid JSON')
+    rescue RequestPolicy::ContextLimitError => e
+      warn "citron context rejected: prompt_tokens=#{e.prompt_tokens} context_size=#{e.context_size}"
+      error(res, 400, e.message, 'context_length_exceeded')
     rescue ArgumentError => e
       error(res, 400, e.message)
     rescue StandardError => e
@@ -211,7 +216,9 @@ module Citron
       live_timings = data.fetch('timings_per_token', false)
       raise ArgumentError, 'timings_per_token must be boolean' unless [true,false].include?(live_timings)
       options = data.slice(*SAMPLE_FIELDS).transform_keys(&:to_sym)
-      options[:repetition_penalty] ||= data['repeat_penalty'] if data.key?('repeat_penalty')
+      if !options.key?(:repetition_penalty) && data.key?('repeat_penalty')
+        options[:repetition_penalty] = data['repeat_penalty']
+      end
       raise ArgumentError, 'sampling parameters must be numeric' unless options.values.all? { |v| v.is_a?(Numeric) }
       raise ArgumentError, 'top_k must be an integer' if options.key?(:top_k) && !options[:top_k].is_a?(Integer)
       if chat
@@ -228,8 +235,7 @@ module Citron
       ids = Vocab.tokens(@vocab, text)
       raise ArgumentError, 'prompt tokenization is empty' if ids.empty?
       @tuning.adaptive_for(sampling.for_generation(@vocab,ids).greedy_throughout?)
-      room = @capacity - ids.length
-      raise ArgumentError, "prompt has #{ids.length} tokens with a context size of #{@capacity}" unless room.positive?
+      room = RequestPolicy.output_room!(ids.length,@capacity)
       pre_encode = data['n_predict'] == 0 && !data.key?('max_tokens') && !data.key?('max_completion_tokens')
       limit = data.fetch('max_completion_tokens') { data.fetch('max_tokens') { data.fetch('n_predict', @max_output_tokens || room) } }
       limit = room if limit == -1 && !data.key?('max_completion_tokens')

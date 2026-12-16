@@ -9,6 +9,8 @@ module Citron
 
     def initialize(messages, tools, choice)
       raise ArgumentError, 'messages must be a nonempty array' unless messages.is_a?(Array) && !messages.empty?
+      choice = 'auto' if choice.nil?
+      tools = [] if tools.nil?
       raise ArgumentError, 'tool_choice must be auto or none' unless %w[auto none].include?(choice)
       raise ArgumentError, 'tools must be an array' unless tools.is_a?(Array)
       @messages = messages
@@ -44,8 +46,11 @@ module Citron
         content = '' if content.nil? && role == 'assistant' && msg['tool_calls'].is_a?(Array)
         content = checked(content)
         if role == 'assistant'
-          content = "<think>#{checked(msg.fetch('reasoning_content','')).strip}</think>#{content.strip}"
-          calls = msg.fetch('tool_calls', [])
+          reasoning = msg['reasoning_content']
+          reasoning = '' if reasoning.nil?
+          content = "<think>#{checked(reasoning).strip}</think>#{content.strip}"
+          calls = msg['tool_calls']
+          calls = [] if calls.nil?
           raise ArgumentError, 'tool_calls must be an array' unless calls.is_a?(Array)
           calls.each { |call| content << render_call(call) }
         elsif role == 'tool'
