@@ -2,6 +2,7 @@ require 'minitest/autorun'
 require 'rbconfig'
 require 'tmpdir'
 require_relative '../diagnostics/check-prefill-history'
+require_relative '../lib/citron/release_policy'
 
 class PrefillHistoryTest < Minitest::Test
   H = PrefillHistory
@@ -25,6 +26,10 @@ class PrefillHistoryTest < Minitest::Test
     assert_raises(ArgumentError) { H.completion_result(response(prompt_tokens: 0)) }
     assert_raises(ArgumentError) { H.completion_result(response(cached: 25)) }
     assert_raises(ArgumentError) { H.completion_result(response(finish: nil)) }
+    assert_raises(ArgumentError) { H.completion_result(response(finish: 'stop')) }
+    assert_raises(ArgumentError) { H.completion_result(response(completion_tokens: 1.0)) }
+    assert_raises(ArgumentError) { H.completion_result(response(cached: 24)) }
+    assert_raises(ArgumentError) { H.completion_result(response.tap { |b| b['choices'] *= 2 }) }
   end
 
   def test_compare_requires_identical_result_and_cache_state
@@ -51,6 +56,7 @@ class PrefillHistoryTest < Minitest::Test
     assert_equal 1, cold[:repetition_penalty]
     assert_equal 1, cold[:seed]
     assert_equal false, cold[:stream]
+    assert_equal 'unique-alias', H.completion_body('x', false, model_alias: 'unique-alias')[:model]
   end
 
   def test_server_environment_keeps_only_ordinary_beta_controls
@@ -83,11 +89,56 @@ class PrefillHistoryTest < Minitest::Test
   # ReleasePolicy pins batch 32 for contexts <= 16384 and batch 4096 above; an
   # invalid pair aborts the spawned server at startup. Guard both settings.
   def test_configs_are_beta_valid_context_batch_pairs
-    assert_includes H::CONFIGS, [32768, 4096] # issue #5 reproduction at 32K
+    assert_equal [[32768, 4096], [16384, 32]], H::CONFIGS
     H::CONFIGS.each do |context, batch|
-      assert_operator context, :<=, 65_536
-      assert_equal context <= 16_384 ? 32 : 4096, batch,
-                   "config #{context}/#{batch} violates the beta prefill-batch rule"
+      env = H::SERVER_ENV.dup
+      args = {context: context, batch: batch, draft: nil, looped: nil, langfix: false,
+              experimental: false, host: '127.0.0.1', allow_remote: false, env: env}
+      assert_equal batch, Citron::ReleasePolicy.configure!(**args)
+      assert_raises(ArgumentError) do
+        Citron::ReleasePolicy.configure!(**args.merge(batch: batch == 32 ? 4096 : 32))
+      end
+    end
+  end
+
+  def test_initial_status_requires_fresh_ordinary_profile
+    status = {'status'=>'ok', 'model'=>H::MODEL_ALIAS, 'context_size'=>32768,
+              'draft_enabled'=>false, 'graph_ready'=>false, 'busy'=>false,
+              'queued_requests'=>0, 'last_outcome'=>'none'}
+    H.validate_initial_status(status, 32768)
+    assert_raises(ArgumentError) { H.validate_initial_status(status, 32768, model_alias: 'different-child') }
+    {'model'=>'other', 'context_size'=>16384, 'draft_enabled'=>true, 'graph_ready'=>true,
+     'busy'=>true, 'queued_requests'=>1, 'last_outcome'=>'completed'}.each do |key, value|
+      assert_raises(ArgumentError) { H.validate_initial_status(status.merge(key=>value), 32768) }
+    end
+  end
+
+  def test_selected_vulkan_device_is_checked_by_index_and_driver
+    summary = "Devices:\nGPU0:\n  deviceName = AMD Radeon Graphics\n  driverName = radv\n" +
+              "GPU1:\n  deviceName = AMD Radeon RX 9070 (RADV NAVI48)\n  driverName = radv\n"
+    assert_match(/RX 9070/, H.selected_device(summary, '1'))
+    assert_raises(ArgumentError) { H.selected_device(summary, '0') }
+    assert_raises(ArgumentError) { H.selected_device(summary, '2') }
+    assert_raises(ArgumentError) { H.selected_device(summary.sub('RX 9070', 'RX 9070 XT'), '1') }
+    assert_raises(ArgumentError) { H.selected_device(summary.sub(/radv\n\z/, "amdvlk\n"), '1') }
+  end
+
+  def test_comparison_persists_success_and_mismatch
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'comparisons.jsonl')
+      baseline = {text: ':', prompt_tokens: 24, cached: 0, finish: 'length'}
+      args = {context: 32768, batch: 4096, repeat: 0, label: 'cold',
+              baseline: baseline, actual: baseline, reuse: false}
+      capture_io { H.record_comparison(path, **args) }
+      capture_io do
+        assert_raises(ArgumentError) do
+          H.record_comparison(path, **args.merge(repeat: 1, actual: baseline.merge(text: ' the')))
+        end
+      end
+      rows = File.readlines(path).map { |line| JSON.parse(line) }
+      assert_equal [true, false], rows.map { |row| row.fetch('parity') }
+      assert_equal ' the', rows.last.dig('result', 'text')
+      assert_match(/mismatch/, rows.last.fetch('error'))
     end
   end
 
@@ -122,15 +173,6 @@ class PrefillHistoryTest < Minitest::Test
     assert_equal 7, status.exitstatus
     H.stop_server(pid)
   ensure
-    if pid
-      begin
-        Process.kill('KILL', pid)
-      rescue Errno::ESRCH
-      end
-      begin
-        Process.waitpid(pid)
-      rescue Errno::ECHILD
-      end
-    end
+    H.stop_server(pid) if pid
   end
 end
