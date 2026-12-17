@@ -100,6 +100,21 @@ Candidate-head byte hashes are separately compared as numerical evidence:
 equal tokens do not imply equal logits. A mismatch is recorded and returns
 nonzero; no parity threshold is relaxed.
 
+For rapid screening, use the explicit smoke mode on the same clean candidate:
+
+```sh
+ruby diagnostics/check-prefix-cache-parity.rb --confirm-exclusive-gpu --smoke
+```
+
+Smoke runs one 32K/4096 ordinary profile and the structured UTF-8 fixture:
+11 exact-token comparisons across the 23→64 counterexample, 4095 and 4097
+physical batch boundaries, edits before and after checkpoint 8192, live and
+parked restore paths, and a generated-primer extension. It retains the
+512 MiB sampled reserve, exact termination and trace checks, and records
+the mode and planned/completed counts in the evidence. A smoke pass is
+only a screening result, not full Issue #7 or release-gate acceptance.
+Use the default full matrix before final closure.
+
 Evidence under ignored `build/issue7/` includes source/submodule and model
 hashes, selected Vulkan driver/device, exact cache counts, ordered dispatch
 and rewind/transfer events, emitted IDs, diagnostic request elapsed time (not a throughput benchmark), and boundary

@@ -55,6 +55,25 @@ class PrefixCacheParityTest < Minitest::Test
     end
   end
 
+  def test_smoke_plan_is_explicit_and_full_remains_default
+    full = P.plan(['--confirm-exclusive-gpu'])
+    smoke = P.plan(['--smoke','--confirm-exclusive-gpu'])
+    assert_equal 'full',full[:mode]
+    assert_equal 198,full[:expected_comparisons]
+    assert_equal P::CONFIGS,full[:configs]
+    assert_equal P::FIXTURES,full[:fixtures]
+    assert_equal 'smoke',smoke[:mode]
+    assert_equal 11,smoke[:expected_comparisons]
+    assert_equal [[32768,4096]],smoke[:configs]
+    assert_equal [:structured],smoke[:fixtures].keys
+    assert_equal [23,4095,4097],smoke[:extensions]
+    assert_equal [8191,8193],smoke[:edits]
+    [[],['--smoke'],['--confirm-exclusive-gpu','--bogus'],
+     ['--confirm-exclusive-gpu','--smoke','--smoke']].each do |args|
+      assert_raises(ArgumentError) { P.plan(args) }
+    end
+  end
+
   def test_sampled_reserve_is_not_relaxed
     sample = {vram_total:1024*1024**2,vram_used:512*1024**2}
     assert_equal result.merge(memory:sample),P.check_trace(result.merge(memory:sample),64,23,limit:4,restored:true)

@@ -8,6 +8,10 @@ module PrefixCacheParity
   H = PrefillHistory
   CONFIGS = [[16384,32],[32768,4096],[65536,4096]].freeze
   EXTENSIONS = [23,31,32,33,511,512,513,4095,4096,4097,8191,8192,8193].freeze
+  EDITS = [8191,8192,8193].freeze
+  SMOKE_CONFIGS = [[32768,4096]].freeze
+  SMOKE_EXTENSIONS = [23,4095,4097].freeze
+  SMOKE_EDITS = [8191,8193].freeze
   LIMIT = 4
   SEED = 1
   FIXTURES = {
@@ -121,10 +125,24 @@ module PrefixCacheParity
     {parity:same,head_bytes_equal:head_hashes.call(baseline) == head_hashes.call(actual)}
   end
 
+  # The default remains the complete matrix. Smoke selects a subset only;
+  # the same runner, comparison rules and guard apply to either mode.
+  def plan(args)
+    H.verify([['--confirm-exclusive-gpu'],['--confirm-exclusive-gpu','--smoke']].include?(args.sort),
+      'usage: set CITRON_MODEL, CITRON_GPU, CITRON_DRM_CARD; pass --confirm-exclusive-gpu [--smoke]')
+    smoke = args.include?('--smoke')
+    configs = smoke ? SMOKE_CONFIGS : CONFIGS
+    extensions = smoke ? SMOKE_EXTENSIONS : EXTENSIONS
+    edits = smoke ? SMOKE_EDITS : EDITS
+    fixtures = smoke ? FIXTURES.slice(:structured) : FIXTURES
+    {mode:smoke ? 'smoke' : 'full',configs:configs,extensions:extensions,edits:edits,fixtures:fixtures,
+     expected_comparisons:configs.size*fixtures.size*(2*(extensions.size+edits.size)+1)}
+  end
+
   # The runner accepts exact token IDs and a named session. Every comparison
   # begins from a known cold baseline, explicitly verifies reuse and records
   # the raw ordered dispatch events, including the primer's history.
-  def matrix(base,run,record)
+  def matrix(base,run,record,extensions:EXTENSIONS,edits:EDITS)
     failures = 0
     evaluate = lambda do |label,prompt,key,reuse,cached,limit,restored=false,rewound=false|
       result = run.call(prompt,key,reuse,limit)
@@ -143,7 +161,7 @@ module PrefixCacheParity
       failures += 1 unless comparison[:parity]
       record.call(event:'comparison',case:label,**comparison)
     end
-    EXTENSIONS.each do |prefix|
+    extensions.each do |prefix|
       label = "extend-#{prefix}"
       prompt = ids(base,final_boundary(prefix))
       primer = prompt.first(prefix+1)
@@ -160,7 +178,7 @@ module PrefixCacheParity
     # Default checkpoint span is 8192, independent of physical dispatch width.
     # A final non-aligned checkpoint must not restore across an edit.
     original = ids(base,8256)
-    [8191,8192,8193].each do |at|
+    edits.each do |at|
       label = "edit-#{at}"
       edited = original.dup
       edited[at] = base.find { |id| id != edited[at] } || raise('fixture needs diverse token IDs')
@@ -201,7 +219,7 @@ module PrefixCacheParity
   end
 
   def main
-    H.verify(ARGV == ['--confirm-exclusive-gpu'], 'usage: set CITRON_MODEL, CITRON_GPU, CITRON_DRM_CARD; pass --confirm-exclusive-gpu')
+    selected_plan = plan(ARGV)
     model_path = File.expand_path(ENV.fetch('CITRON_MODEL'))
     gpu = H.validate_gpu(ENV.fetch('CITRON_GPU'))
     device = File.realpath(File.join(ENV.fetch('CITRON_DRM_CARD'),'device'))
@@ -224,22 +242,25 @@ module PrefixCacheParity
     File.write(File.join(dir,'environment.json'),JSON.pretty_generate(
       source:source.first,submodules:source.last,model_hashes:hashes,ruby:RUBY_DESCRIPTION,
       vulkan:selected,gpu:gpu,drm_device:device,guard_mib:512,host_staging:1,cache_ram_mib:4096,
-      memory_start:memory(device),fixture_text_sha256:FIXTURES.transform_values { |text| Digest::SHA256.hexdigest(text) }))
+      mode:selected_plan[:mode],expected_comparisons:selected_plan[:expected_comparisons],
+      profiles:selected_plan[:configs],extensions:selected_plan[:extensions],edits:selected_plan[:edits],
+      memory_start:memory(device),fixture_text_sha256:selected_plan[:fixtures].transform_values { |text| Digest::SHA256.hexdigest(text) }))
     model = Citron::GGUF.new(model_path)
     vocab = Citron::Vocab.open(model_path)
-    fixtures = FIXTURES.transform_values { |text| Citron::Vocab.tokens(vocab,text) }
+    fixtures = selected_plan[:fixtures].transform_values { |text| Citron::Vocab.tokens(vocab,text) }
     H.verify(fixtures.values.all? { |base| base.uniq.size > 1 }, 'fixture lacks diverse tokens')
     sampling = Citron::Sampling.new(reasoning:'off',temperature:0,presence_penalty:0,repetition_penalty:1)
-    failures = 0
+    failures = completed = 0
     File.open(File.join(dir,'comparisons.jsonl'),'w') do |evidence|
-      CONFIGS.each do |context,batch|
+      selected_plan[:configs].each do |context,batch|
         Citron::Generation.validate_model(model,context)
         Citron::ReleasePolicy.configure!(context:context,batch:batch,draft:nil,looped:nil,langfix:false,
           experimental:false,host:nil,allow_remote:false)
         cache = Citron::PromptCache.new(model,vocab,context,gpu_index:Integer(gpu,10),sessions:2,ram_mib:4096,
                                       tuning:Citron::Tuning.new(prefill_batch:batch))
         record = lambda do |**event|
-          line = JSON.generate(context:context,batch:batch,**event)
+          completed += 1 if event[:event] == 'comparison'
+          line = JSON.generate(mode:selected_plan[:mode],context:context,batch:batch,**event)
           evidence.puts(line)
           evidence.flush
           puts line
@@ -258,7 +279,7 @@ module PrefixCacheParity
           end
           fixtures.each do |name,base|
             fixture_record = ->(**event) { record.call(fixture:name,**event) }
-            failures += matrix(base,run,fixture_record)
+            failures += matrix(base,run,fixture_record,extensions:selected_plan[:extensions],edits:selected_plan[:edits])
           end
         ensure
           cache.close
@@ -267,8 +288,10 @@ module PrefixCacheParity
       end
     end
     H.verify(clean_source == source, 'source changed during validation')
-    puts JSON.generate(status:failures.zero? ? 'passed' : 'failed',mismatches:failures,
-                       scope:'selected ordinary PromptCache exact token parity; not HTTP or R2 certification',evidence:dir)
+    H.verify(completed == selected_plan[:expected_comparisons], 'incomplete comparison matrix')
+    puts JSON.generate(status:failures.zero? ? 'passed' : 'failed',mode:selected_plan[:mode],
+                       comparisons:completed,expected_comparisons:selected_plan[:expected_comparisons],mismatches:failures,
+                       scope:'selected ordinary PromptCache exact token parity; smoke is not full coverage; not HTTP or R2 certification',evidence:dir)
     failures.zero? ? 0 : 1
   ensure
     Citron::Vocab.close(vocab) if vocab

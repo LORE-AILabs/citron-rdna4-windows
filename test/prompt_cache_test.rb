@@ -388,6 +388,20 @@ class PromptCacheTest < Minitest::Test
       comparisons = records.select { |r| r[:event]=='comparison' }
       assert_equal 33,comparisons.size
       assert comparisons.all? { |r| r[:parity] }
+      records.clear
+      smoke = PrefixCacheParity.plan(['--confirm-exclusive-gpu','--smoke'])
+      Citron::Qwen4Verifier.stub(:open,open) do
+        Citron::Vocab.stub(:eog?, ->(*_) { false }) do
+          assert_equal 0,PrefixCacheParity.matrix([1,2,3,4,5],runner,->(**row) { records << row },
+            extensions:smoke[:extensions],edits:smoke[:edits])
+        end
+      end
+      comparisons = records.select { |r| r[:event]=='comparison' }
+      assert_equal smoke[:expected_comparisons],comparisons.size
+      assert comparisons.all? { |r| r[:parity] }
+      assert_equal %w[extend-23-live extend-23-parked extend-4095-live extend-4095-parked
+         extend-4097-live extend-4097-parked edit-8191-live edit-8191-parked
+         edit-8193-live edit-8193-parked generated-extension],comparisons.map { |r| r[:case] }
     ensure
       cache&.close
     end
