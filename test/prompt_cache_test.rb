@@ -1,5 +1,6 @@
 require 'minitest/autorun'
 require_relative '../lib/citron/prompt_cache'
+require_relative '../diagnostics/check-prefix-cache-parity'
 
 class PromptCacheTest < Minitest::Test
   # Model the distinction between position-indexed attention rows and recurrent
@@ -7,12 +8,13 @@ class PromptCacheTest < Minitest::Test
   # PrefillPolicy so a graph recorded from one prompt length is exercised by
   # later requests on the same cache.
   class Target
-    attr_reader :tokens, :prefill_calls, :dispatch_widths, :tails, :step_inputs
+    attr_reader :tokens, :prefill_calls, :dispatch_widths, :tails, :step_inputs, :lineage, :rewinds, :transfers
     def initialize(batch: 32, prompt_tokens: nil, ordinary: true)
       @tokens, @rows = [], []
       @prefill_calls = []
       @dispatch_widths = Hash.new(0)
       @step_inputs = []
+      @lineage, @rewinds, @transfers = [], [], []
       @batch = batch
       @tails = if ordinary
                  Citron::PrefillPolicy.tail_modes(batch,prompt_tokens)
@@ -23,9 +25,12 @@ class PromptCacheTest < Minitest::Test
     def position = @tokens.size
     def state_bytes = 16
     def kv_bytes(n) = 8*n
-    def snapshot = position
+    def snapshot = [position, @lineage.dup]
     def rewind(n,state)
-      raise 'wrong checkpoint' unless (state || 0) == n
+      saved_position, saved_lineage = state || [0, []]
+      raise 'wrong checkpoint' unless saved_position == n && saved_lineage.sum { |_,width| width } == n
+      @lineage = saved_lineage.dup
+      @rewinds << n
       @tokens.slice!(n..)
       @rows.slice!(n..)
       raise 'wrong attention rows' unless @rows.first(n) == @tokens
@@ -35,6 +40,7 @@ class PromptCacheTest < Minitest::Test
       base = position
       Citron::PrefillPolicy.each_batch(ids.size,@batch,@tails) do |offset,width,_mode|
         @dispatch_widths[width] += 1
+        @lineage << [base+offset,width]
         yield base+offset,width
       end
       @rows[base,ids.size] = ids
@@ -45,10 +51,12 @@ class PromptCacheTest < Minitest::Test
       n = position
       @rows[n] = id
       @tokens << id
+      @lineage << [n,1]
       next_id = 100 + (((id+1)*131 + n*17 + @tokens.first(4).sum*7) % 800)
       [next_id,1.0].pack('L<e')
     end
     def transfer_kv(n, data=nil)
+      @transfers << [data ? :restore : :park,n]
       if data
         @rows = data.first(n)
       else
@@ -103,7 +111,7 @@ class PromptCacheTest < Minitest::Test
 
   def with_cache(sessions: 4, ram_mib: 8192)
     cache = Citron::PromptCache.new(nil,nil,32768,sessions:sessions,ram_mib:ram_mib)
-    open = ->(*, **, &ready) { ready.call(Target.new) }
+    open = ->(*, **options, &ready) { ready.call(Target.new(batch:options.fetch(:batch),prompt_tokens:options[:prompt_tokens])) }
     Citron::Qwen4Verifier.stub(:open, open) { yield cache }
   ensure
     cache&.close
@@ -235,6 +243,153 @@ class PromptCacheTest < Minitest::Test
     [[3,4097,4096],[4097,3,4096],[3,33,32],[33,3,32],[24,22088,4096]].each do |first_length,second_length,batch|
       first_ids, second_ids = related_prompts(first_length,second_length)
       verify_same_cache(first_ids,second_ids,batch,draft: '/fixture/dflash.gguf')
+    end
+  end
+
+  def with_schedule_cache(batch, ram_mib: 8192, sessions: 4)
+    old = ENV.to_h.select { |k,_| %w[CITRON_PREFILL_REUSABLE_TAILS CITRON_PREFILL_SHORT_TAILS CITRON_PREFILL_CHECKPOINT_TOKENS].include?(k) }
+    keys = %w[CITRON_PREFILL_REUSABLE_TAILS CITRON_PREFILL_SHORT_TAILS CITRON_PREFILL_CHECKPOINT_TOKENS]
+    keys.each { |k| ENV.delete(k) }
+    cache = Citron::PromptCache.new(nil,nil,32768,tuning:Citron::Tuning.new(prefill_batch:batch,env:{}),
+                                    sessions:sessions,ram_mib:ram_mib)
+    opens, targets = [], []
+    Citron::Qwen4Verifier.stub(:open,open_recorder(opens,targets)) do
+      yield cache, -> { targets.last }
+      assert_equal 1, opens.size
+    end
+  ensure
+    cache&.close
+    keys&.each { |k| ENV.delete(k) }
+    ENV.update(old) if old
+  end
+
+  def widths(target)
+    target.lineage.map(&:last)
+  end
+
+  def test_live_and_parked_counterexample_records_order_not_just_histogram
+    [32,4096].each do |batch|
+      with_schedule_cache(batch) do |cache,target|
+        ids = (1..65).to_a
+        assert_equal 0,warm(cache,ids,'cold',reuse:false)
+        assert_equal [32,32],widths(target.call)
+        assert_equal 0,warm(cache,ids.first(24),'live',reuse:false)
+        assert_equal [1]*23,widths(target.call)
+        assert_equal 23,warm(cache,ids,'live')
+        assert_equal [1]*23+[32]+[1]*9,widths(target.call)
+        assert_equal 0,warm(cache,ids.first(24),'parked',reuse:false)
+        assert_equal 0,warm(cache,[91,92,93],'other',reuse:false)
+        assert_equal 23,warm(cache,ids,'parked')
+        assert_includes target.call.transfers,[:restore,23]
+        assert_equal [1]*23+[32]+[1]*9,widths(target.call)
+        assert_equal ids[0...-1],target.call.tokens
+      end
+    end
+  end
+
+  def test_boundary_extensions_cover_scalar_medium_and_physical_widths
+    [32,4096].each do |batch|
+      with_schedule_cache(batch) do |cache,target|
+        [31,32,33,511,512,513,4095,4096,4097,8191,8192,8193].each do |n|
+          ids = (1..n+65).to_a
+          assert_equal 0,warm(cache,ids.first(n+1),'A',reuse:false)
+          prefix = target.call.lineage.dup
+          assert_equal n,warm(cache,ids,'A')
+          assert_equal prefix,target.call.lineage.first(prefix.size)
+          assert_equal ids[0...-1],target.call.tokens
+          assert_equal (0...ids.size-1).to_a,target.call.lineage.flat_map { |at,w| (at...at+w).to_a }
+          # A cached result must not be used by a forced-cold request.
+          assert_equal 0,warm(cache,ids,'A',reuse:false)
+          assert_equal ids.size-1,widths(target.call).sum
+        end
+      end
+    end
+  end
+
+  def test_parked_checkpoint_lineage_and_abandoned_suffix
+    with_schedule_cache(4096) do |cache,target|
+      ids = (1..8240).to_a
+      assert_equal 0,warm(cache,ids,'A',reuse:false)
+      assert_equal [4096,4096],widths(target.call).first(2)
+      assert_equal 0,warm(cache,[91,92,93],'B',reuse:false)
+      edit = ids.dup
+      edit[8193] = -1
+      assert_equal 8192,warm(cache,edit,'A')
+      assert_includes target.call.transfers,[:restore,8192]
+      assert_includes target.call.rewinds,8192
+      assert_equal [4096,4096],widths(target.call).first(2)
+      assert_equal edit[0...-1],target.call.tokens
+      # Reverting the edit cannot reuse the abandoned final checkpoint.
+      assert_equal 8192,warm(cache,ids,'A')
+      assert_equal ids[0...-1],target.call.tokens
+      edit = ids.dup
+      edit[8191] = -2
+      assert_equal 0,warm(cache,edit,'A')
+      assert_equal edit[0...-1],target.call.tokens
+    end
+  end
+
+  def test_disabled_host_budget_cannot_restore_parked_lineage
+    with_schedule_cache(4096,ram_mib:0) do |cache,target|
+      ids = (1..65).to_a
+      assert_equal 0,warm(cache,ids.first(24),'A')
+      assert_equal 23,warm(cache,ids,'A')
+      assert_equal 0,warm(cache,[90,91,92],'B')
+      assert_equal 0,warm(cache,ids,'A')
+      assert_empty target.call.transfers
+      assert_equal [32,32],widths(target.call)
+    end
+  end
+
+  def test_dflash_preencode_parked_boundary_lineage_with_mock_drafter
+    [32,4096].each do |batch|
+      draft = '/fixture/dflash.gguf'
+      cache = Citron::PromptCache.new(nil,nil,32768,draft:draft,
+        tuning:Citron::Tuning.new(draft:draft,prefill_batch:batch,env:{}))
+      opens, targets = [], []
+      Citron::DraftGraph.stub(:new, ->(*, **) { FakeDraftGraph.new }) do
+        Citron::Qwen4Verifier.stub(:open,open_recorder(opens,targets)) do
+          [31,32,33,4095,4096,4097].each do |n|
+            ids = (1..n+65).to_a
+            assert_equal 0,warm(cache,ids.first(n+1),'A',reuse:false)
+            prefix = targets.last.lineage.dup
+            assert_equal 0,warm(cache,[91,92,93],'B',reuse:false)
+            assert_equal n,warm(cache,ids,'A')
+            assert_equal prefix,targets.last.lineage.first(prefix.size)
+            assert_equal ids[0...-1],targets.last.tokens
+            assert_equal ids.size-1,widths(targets.last).sum
+          end
+          assert_equal 1,opens.size
+          assert_equal false,opens.first[:ordinary]
+        end
+      end
+    ensure
+      cache&.close
+    end
+  end
+
+  def test_hardware_matrix_exercises_real_cache_control_flow_with_fake_gpu
+    traced_target = Class.new(Target) { prepend PrefixCacheParity::Trace }
+    [32,4096].each do |batch|
+      cache = Citron::PromptCache.new(nil,nil,32768,tuning:Citron::Tuning.new(prefill_batch:batch),sessions:2,ram_mib:4096)
+      open = ->(*, **options, &ready) { ready.call(traced_target.new(batch:options.fetch(:batch))) }
+      records = []
+      runner = lambda do |prompt,key,reuse,limit|
+        tokens,trace = PrefixCacheParity::Trace.capture do
+          generate(cache,prompt,limit,greedy,reuse:reuse,key:key)
+        end
+        {tokens:tokens,trace:trace,cached:cache.cached_tokens,finish:limit.zero? ? 'prefill' : 'length'}
+      end
+      Citron::Qwen4Verifier.stub(:open,open) do
+        Citron::Vocab.stub(:eog?, ->(*_) { false }) do
+          assert_equal 0,PrefixCacheParity.matrix([1,2,3,4,5],runner,->(**row) { records << row })
+        end
+      end
+      comparisons = records.select { |r| r[:event]=='comparison' }
+      assert_equal 33,comparisons.size
+      assert comparisons.all? { |r| r[:parity] }
+    ensure
+      cache&.close
     end
   end
 
