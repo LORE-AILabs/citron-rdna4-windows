@@ -6,6 +6,11 @@ require_relative '../lib/citron/server'
 class HermesHttpTest < Minitest::Test
   Request = Struct.new(:path,:request_method,:body) do
     def [](name) = (name == 'content-type' ? 'application/json' : nil)
+    def body
+      data = values[2]
+      return data unless block_given?
+      yield data if data
+    end
   end
   Response = Struct.new(:status,:body,:chunked) do
     def []=(key,value)

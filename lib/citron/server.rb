@@ -87,6 +87,7 @@ module Citron
 
     UI_DIRS = %w[deps/llama.cpp/ui/apps/chat/dist build/citron-ui/dist].map { |p| File.expand_path("../../#{p}", __dir__) }.freeze
     SAMPLE_FIELDS = %w[temperature reasoning_temperature top_k top_p min_p presence_penalty repetition_penalty].freeze
+    MAX_REQUEST_BYTES = 128 * 1024 * 1024
 
     def self.listen(path, host: '127.0.0.1', port: 8080, ui: false, **options)
       ui_dir = UI_DIRS.find { |dir| File.file?(File.join(dir, 'index.html')) } if ui
@@ -131,7 +132,7 @@ module Citron
     end
 
     def http(host, port, ui)
-      options = {BindAddress: host, Port: port, AccessLog: []}
+      options = {BindAddress: host, Port: port, AccessLog: [], MaxClients: 8}
       if ui
         options.merge!(DocumentRoot: ui, DirectoryIndex: ['index.html'], MimeTypes: WEBrick::HTTPUtils::DefaultMimeTypes.merge(
           'webmanifest'=>'application/manifest+json', 'mjs'=>'application/javascript', 'wasm'=>'application/wasm'))
@@ -158,7 +159,10 @@ module Citron
                when '/v1/chat/completions', '/v1/completions'
                  return error(res, 405, 'Use POST') unless method == 'POST'
                  return error(res, 415, 'Expected application/json') unless req['content-type'].to_s.split(';').first == 'application/json'
-                 data = JSON.parse(req.body.to_s)
+                 body = read_request_body(req, res)
+                 return if body.nil?
+                 data = JSON.parse(body)
+                 body = nil
                  raise ArgumentError, 'expected a JSON object' unless data.is_a?(Hash)
                  data = RequestPolicy.normalize(data)
                  return error(res, 404, 'Unknown model', 'model_not_found') if data['model'] && !known_model?(data['model'])
@@ -174,11 +178,36 @@ module Citron
       error(res, 400, e.message, 'context_length_exceeded')
     rescue ArgumentError => e
       error(res, 400, e.message)
+    rescue WEBrick::HTTPStatus::Error => e
+      res.keep_alive = false
+      error(res, e.code, e.reason_phrase)
     rescue StandardError => e
       inference_error(res,e,"req-#{SecureRandom.hex(12)}")
     end
 
     private
+
+    def request_body_limit = MAX_REQUEST_BYTES
+
+    def read_request_body(req, res)
+      limit = request_body_limit
+      body = +''.b
+      too_large = catch(:request_too_large) do
+        throw :request_too_large, true if req['content-length'] && req['content-length'].to_i > limit
+        req.body do |chunk|
+          throw :request_too_large, true if chunk.bytesize > limit - body.bytesize
+          body << chunk
+        end
+        false
+      end
+      if too_large
+        # WEBrick otherwise drains the unread body before sending the response.
+        res.keep_alive = false
+        error(res, 413, "Request body exceeds #{limit} bytes", 'request_too_large')
+        return nil
+      end
+      body
+    end
 
     def properties
       {role: 'model', model_alias: @name, model_path: File.basename(@model.path), total_slots: 1,

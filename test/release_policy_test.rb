@@ -1,6 +1,7 @@
 require 'minitest/autorun'
 require 'open3'
 require 'rbconfig'
+require 'tmpdir'
 require_relative '../lib/citron/release_policy'
 
 class ReleasePolicyTest < Minitest::Test
@@ -53,6 +54,15 @@ class ReleasePolicyTest < Minitest::Test
       _,err,status = Open3.capture3(RbConfig.ruby,exe,'--model','unused.gguf',*args)
       refute status.success?
       assert_match(/Beta supports|require --experimental|Remote HTTP/,err)
+    end
+  end
+  def test_langfix_script_rejects_checkpoint_checksum_mismatch
+    Dir.mktmpdir do |dir|
+      source = File.join(dir,'langfix_v4.pt')
+      File.binwrite(source,'not-a-langfix-checkpoint')
+      _,err,status = Open3.capture3(RbConfig.ruby,File.expand_path('../ext/citron/langfix.rb',__dir__),source,File.join(dir,'langfix.bin'))
+      refute status.success?
+      assert_match(/checksum mismatch/i,err)
     end
   end
 end

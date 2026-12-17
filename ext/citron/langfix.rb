@@ -1,10 +1,15 @@
 # Pack the three float32 tensors from the pinned LangFix v4 checkpoint.
+require 'digest'
 require 'open3'
 require 'tmpdir'
 
+EXPECTED_SHA256 = '5c9126410c4134b38753d3323f0c6848a629fd6fe8ffd919613f4fcbe8b5045b'
 source, output = ARGV
 if File.binread(source, 64).start_with?('version https://git-lfs.github.com/')
   abort 'Fetch the weights with git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt'
+end
+unless Digest::SHA256.file(source).hexdigest == EXPECTED_SHA256
+  abort "LangFix v4 checkpoint checksum mismatch (expected SHA-256 #{EXPECTED_SHA256})"
 end
 
 probe, intercept, penalties = 3.times.map do |i|

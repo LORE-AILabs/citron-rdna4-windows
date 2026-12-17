@@ -17,7 +17,7 @@ Historical tested pair (verify exact files, including symlink target); see [mode
 | Gate | Acceptance evidence |
 |---|---|
 | R0 identity | New independent non-fork repo, default main from a sanitized source snapshot, Issues enabled; original repo unchanged. |
-| R1 build | Clean clone recursive; rake release_check passes (native, portable, Ruby suite, every production SPIR-V validated); clean-machine headless install. |
+| R1 build | Clean clone recursive with Git LFS fetched for deps/qwen4-langfix; rake release_check passes (native, portable, Ruby suite, every production SPIR-V validated); clean-machine headless install. |
 | R2 correctness | Stable greedy expected-token fixtures, same-token reference/logit investigation of known 21/23 top-1 result and batch inconsistency; no unexplained critical divergence. Sampled outputs finite and valid, stop/UTF8/tool behavior. |
 | R3 physical fit | 16K/32K/64K near capacity (input plus output within cap) at approved batch, measured >=512 MiB reserve, no unintended spill, guard rejection and recovery. 3 repeats, 4096-output generation where room allows. |
 | R4 server | Cold/warm/session-isolated cache parity, JSON and SSE errors, monitoring routes before/during/after inference, alias, cancellation and rewind/edited prompts, llama-swap switch/restart. 30 min minimum soak + 50 requests; no OOM, stale state or sustained memory growth. |
@@ -28,7 +28,7 @@ No performance floor for the first beta unless separately approved; controlled b
 
 ## Local execution
 
-From clean clone, stop all other GPU engines. Set CITRON_MODEL and CITRON_GPU to verified values. Capture git rev-parse HEAD, git submodule status --recursive, ruby -v, glslc --version, vulkaninfo --summary, lspci, model SHA256, DRM card and idle VRAM/GTT. Run JOBS=8 rake release_check and diagnostics/rx9070-matrix.rb --help before using pinned exact CLI. Run ordinary matrix at 16/32/64K with batch 32/4096/4096; use distinct fixed synthetic near-limit fixtures plus stable reference oracle. Include 22K/4096-output at 32K or 64K, 3 warmup-excluded repeats per configuration.
+From clean clone, fetch the pinned LangFix LFS object (`git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt`), stop all other GPU engines. Set CITRON_MODEL and CITRON_GPU to verified values. Capture git rev-parse HEAD, git submodule status --recursive, ruby -v, glslc --version, vulkaninfo --summary, lspci, model SHA256, DRM card and idle VRAM/GTT. Run JOBS=8 rake release_check and diagnostics/rx9070-matrix.rb --help before using pinned exact CLI. Run ordinary matrix at 16/32/64K with batch 32/4096/4096; use distinct fixed synthetic near-limit fixtures plus stable reference oracle. Include 22K/4096-output at 32K or 64K, 3 warmup-excluded repeats per configuration.
 
 Start each profile sequentially via deployment/rx9070/serve-ordinary.sh; run ruby diagnostics/rx9070-api-smoke.rb and ruby diagnostics/beta-api-smoke.rb. Test genuine disconnected SSE, prompt edits, context overrun, competing GPU allocation guard with safe controlled limits, sampled generation and repeated requests. Capture actual peak VRAM/GTT, process RSS and per-request counters. Stop server before switching. Run llama-swap config validation and actual switching, then re-run smoke. Record failure details rather than masking errors.
 
@@ -38,8 +38,10 @@ Run security review of network surface, GGUF trust boundary, logs, HTTP request 
 
 The independent repository is established. For a clean checkout:
 
-    git clone --recurse-submodules https://github.com/tmasabari/citron-rdna4.git
+    git lfs install
+    GIT_LFS_SKIP_SMUDGE=1 git clone --recurse-submodules https://github.com/tmasabari/citron-rdna4.git
     cd citron-rdna4
+    git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt
 
 Enable Issues, protect main, set project description and topics. Keep the private development archive separate; do not import its history into this public project. After all gates pass, tag the tested commit and publish prerelease using GitHub CLI/UI. Source-only: git archive from exact tag, SHA256SUMS, release evidence and recursive clone instructions. Do not distribute binaries, bundled UI assets, or weights until third-party audit and portability validation. Release automation should prepare artifacts only; no automatic publication of unverified candidate.
 
