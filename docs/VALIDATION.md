@@ -255,3 +255,11 @@ preload or synthetic fault settings. Preserve the 16K/32K/64K near-limit
 fixtures (three measured repeats) and 22K prompt/4096 emitted-token test.
 Review both evidence sets and document physically untested conditions; do
 not mark R3 or issue 10 fully closed solely on injected failure results.
+
+**Validated (2026-12-17, commit 404ac28, PR #18):** the harness passed 35/35
+controlled cycles with same-process recovery and the guard intact. Issue #10 is
+closed as narrowed - the failure/recovery component is validated; GTT
+staging-vs-migration attribution and the immutable-candidate near-capacity/
+4096-output rerun remain open, tracked in
+[#19](https://github.com/tmasabari/citron-rdna4/issues/19). R3 stays Partial and
+is not closed on injected-failure results alone.
