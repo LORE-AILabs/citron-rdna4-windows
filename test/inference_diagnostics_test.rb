@@ -36,4 +36,17 @@ class InferenceDiagnosticsTest < Minitest::Test
     refute_includes details.inspect,'private_path'
     assert_equal 'Vulkan returned -1',D::VulkanError.new(-1).message
   end
+
+  # -1000000 mirrors CITRON_GUARD_REJECTED (src/compute.h); the C/Ruby constant
+  # equality is asserted in compute_guard_test.rb (native-backed suite).
+  def test_memory_guard_error_is_classified_separately_from_driver_oom
+    e = D::MemoryGuardError.new(-1000000,'sparse resident')
+    assert_kind_of D::VulkanError,e
+    assert_equal(-1000000,e.status)
+    assert_equal 'memory guard rejected allocation during sparse resident',e.message
+    details = D.details(e,'cmpl-901')
+    assert_equal 'memory_guard_error',details[:code]
+    assert_equal(-1000000,details[:internal_status])
+    refute details.key?(:vulkan_status)
+  end
 end

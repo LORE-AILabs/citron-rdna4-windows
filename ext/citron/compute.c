@@ -60,7 +60,9 @@ static VALUE create(int argc, VALUE *argv, VALUE self) {
                            RSTRING_LEN(shader), ancestor ? ancestor->gpu : NULL, index, device_error, NUM2INT(profile),
                            NUM2UINT(table), NUM2UINT(shared), NUM2UINT(workspace));
     if (*device_error) rb_raise(rb_eArgError, "%s", device_error);
-    if (status) rb_raise(rb_eRuntimeError, "Vulkan returned %d", status);
+    /* Route creation failures through the same typed classification as
+     * Compute.check so guard rejections surface as MemoryGuardError. */
+    if (status) rb_funcall(self, rb_intern("check"), 2, INT2NUM(status), rb_str_new_cstr("create"));
     ctx->parent = ancestor;
     if (ancestor) ++ancestor->references;
     return result;
