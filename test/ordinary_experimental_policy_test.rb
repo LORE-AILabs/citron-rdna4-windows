@@ -69,10 +69,12 @@ class OrdinaryExperimentalPolicyTest < Minitest::Test
   end
 
   def test_batch_cli_accepts_scalar_kernel_with_opt_in
-    _stdout, stderr, _status = run_cli('check-ordinary-batch',
+    _stdout, stderr, status = run_cli('check-ordinary-batch',
       ['--experimental', '--gpu', '0', '--context-size', '32768', '--lengths', '24', 'missing.gguf', 'missing.bin'],
       {'CITRON_RDNA4_PREFILL_DELTA' => 'scalar'})
+    refute_predicate status, :success?
     refute_match(/requires --experimental/, stderr)
+    assert_match(/missing\.gguf/, stderr)
   end
 
   def test_batch_cli_default_path_is_not_rejected
@@ -90,10 +92,12 @@ class OrdinaryExperimentalPolicyTest < Minitest::Test
   end
 
   def test_continuation_cli_accepts_scalar_kernel_with_opt_in
-    _stdout, stderr, _status = run_cli('check-ordinary-continuation',
+    _stdout, stderr, status = run_cli('check-ordinary-continuation',
       ['--experimental', 'missing.gguf', 'missing.bin', 'missing-reference', '0', '1', 'strict'],
       {'CITRON_RDNA4_PREFILL_DELTA' => 'scalar'})
+    refute_predicate status, :success?
     refute_match(/requires --experimental/, stderr)
+    assert_match(/missing\.gguf/, stderr)
   end
 
   def test_continuation_cli_default_path_is_not_rejected
