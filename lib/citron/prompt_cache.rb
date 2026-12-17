@@ -30,8 +30,13 @@ module Citron
     private def release_graph
       @configuration = nil
       @lifetime&.close
+    ensure
+      # A cleanup failure must not leave stale GPU handles, checkpoints or
+      # session identity behind: the next request has to rebuild from scratch.
       @lifetime = @target = @drafter = nil
       @checkpoints = {}
+      @cached_tokens = 0
+      @key = nil
     end
 
     def generate(ids, limit, sampling:, seed:, reuse:, key: nil, timings: nil, &emit)

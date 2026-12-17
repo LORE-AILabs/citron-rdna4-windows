@@ -126,9 +126,21 @@ module Citron
       @created = Time.now.to_i
     end
 
+    # Exception-safe: vocab is always released even when cache cleanup fails;
+    # the first failure is re-raised afterwards.
     def close
-      @cache.close
-      Vocab.close(@vocab)
+      first_error = nil
+      begin
+        @cache.close
+      rescue StandardError => error
+        first_error ||= error
+      end
+      begin
+        Vocab.close(@vocab)
+      rescue StandardError => error
+        first_error ||= error
+      end
+      raise first_error if first_error
     end
 
     def http(host, port, ui)

@@ -26,6 +26,8 @@ struct Compute {
     VkBuffer local_buffer, workspace;
     VkDeviceMemory workspace_memory;
     uint32_t workspace_bytes;
+    /* Last allocated sizes, tracked for CITRON_MEMORY_TRACE lifecycle reporting. */
+    uint64_t memory_size, local_size, sparse_host_size, workspace_mem_bytes;
     int owns_workspace, borrows_local;
     uint32_t private_mask, shared_mask;
     VkDeviceMemory local_memory, sparse_host_memory;
@@ -52,6 +54,12 @@ struct Compute {
 void citron_free(Compute *c) {
     if (!c) return;
     if (c->device) {
+        if (c->memory_trace) {
+            if (c->memory_size) fprintf(stderr, "citron memory freed mapped: bytes=%" PRIu64 "\n", c->memory_size);
+            if (c->workspace_mem_bytes) fprintf(stderr, "citron memory freed workspace: bytes=%" PRIu64 "\n", c->workspace_mem_bytes);
+            if (c->local_size) fprintf(stderr, "citron memory freed resident: bytes=%" PRIu64 "\n", c->local_size);
+            if (c->sparse_host_size) fprintf(stderr, "citron memory freed sparse-host-kv: bytes=%" PRIu64 "\n", c->sparse_host_size);
+        }
         vkDeviceWaitIdle(c->device);
         vkDestroyQueryPool(c->device, c->timers, NULL);
         vkDestroyCommandPool(c->device, c->commands, NULL);
@@ -135,7 +143,7 @@ int citron_add_kernel(Compute *c, const uint32_t *code, size_t length) {
 #define CHECK(call) do { rc = (call); if (rc != VK_SUCCESS) goto fail; } while (0)
 /* Optional actual-heap guard, including transient staging allocations.
  * Budget is a driver estimate, not a reservation or guarantee of residency. */
-static VkResult allocate_tracked(Compute *c, const VkMemoryAllocateInfo *info, VkDeviceMemory *out, const char *label) {
+static VkResult allocate_tracked(Compute *c, const VkMemoryAllocateInfo *info, VkDeviceMemory *out, const char *label, uint64_t *recorded) {
     if (!c->memory_trace && !c->memory_guard)
         return vkAllocateMemory(c->device, info, NULL, out);
     VkPhysicalDeviceMemoryBudgetPropertiesEXT budget = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
@@ -155,9 +163,16 @@ static VkResult allocate_tracked(Compute *c, const VkMemoryAllocateInfo *info, V
     if (c->memory_guard && guarded && (reserve > available || info->allocationSize > available-reserve)) {
         fprintf(stderr, "citron memory guard: %s allocation of %" PRIu64 " bytes exceeds available %" PRIu64 " minus reserve %" PRIu64 "\n",
             label,(uint64_t)info->allocationSize,available,reserve);
-        return VK_ERROR_OUT_OF_DEVICE_MEMORY;
+        if (c->memory_trace)
+            fprintf(stderr, "citron memory %s: guard rejected bytes=%" PRIu64 "\n", label,(uint64_t)info->allocationSize);
+        return CITRON_GUARD_REJECTED;
     }
-    return vkAllocateMemory(c->device, info, NULL, out);
+    VkResult rc = vkAllocateMemory(c->device, info, NULL, out);
+    if (c->memory_trace)
+        fprintf(stderr, "citron memory %s: %s bytes=%" PRIu64 "\n", label,
+            rc == VK_SUCCESS ? "allocated" : "allocation failed",(uint64_t)info->allocationSize);
+    if (rc == VK_SUCCESS && recorded) *recorded = info->allocationSize;
+    return rc;
 }
 
 static VkResult create_mapped_buffer(Compute *c,uint32_t bytes,int transfer) {
@@ -189,7 +204,7 @@ static VkResult create_mapped_buffer(Compute *c,uint32_t bytes,int transfer) {
     if (i == mem.memoryTypeCount) { rc = VK_ERROR_FEATURE_NOT_PRESENT; goto fail; }
     VkMemoryAllocateInfo alloc = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
         .allocationSize = req.size, .memoryTypeIndex = i};
-    CHECK(allocate_tracked(c, &alloc, &c->memory, transfer ? "transfer" : "mapped"));
+    CHECK(allocate_tracked(c, &alloc, &c->memory, transfer ? "transfer" : "mapped", &c->memory_size));
     CHECK(vkBindBufferMemory(c->device, c->buffer, c->memory, 0));
     c->mapped_bytes = bytes;
     CHECK(vkMapMemory(c->device, c->memory, 0, bytes, 0, &c->mapped));
@@ -554,7 +569,7 @@ int citron_create(Compute **out, uint32_t bytes, const uint32_t *code, size_t le
                    !(mem.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))) ++i;
             if (i == mem.memoryTypeCount) { rc = VK_ERROR_FEATURE_NOT_PRESENT; goto fail; }
             VkMemoryAllocateInfo alloc = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = req.size, .memoryTypeIndex = i};
-            CHECK(allocate_tracked(c, &alloc, &c->workspace_memory, "workspace"));
+            CHECK(allocate_tracked(c, &alloc, &c->workspace_memory, "workspace", &c->workspace_mem_bytes));
             CHECK(vkBindBufferMemory(c->device, c->workspace, c->workspace_memory, 0));
         }
         db = (VkDescriptorBufferInfo){c->workspace, 0, workspace_bytes};
@@ -656,7 +671,7 @@ static int allocate_local(Compute *c) {
     if (i == mem.memoryTypeCount) return VK_ERROR_FEATURE_NOT_PRESENT;
     VkMemoryAllocateInfo alloc = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
         .allocationSize = req.size, .memoryTypeIndex = i};
-    CHECK(allocate_tracked(c, &alloc, &c->local_memory, "resident"));
+    CHECK(allocate_tracked(c, &alloc, &c->local_memory, "resident", &c->local_size));
     CHECK(vkBindBufferMemory(c->device, c->local_buffer, c->local_memory, 0));
     return VK_SUCCESS;
 fail:
@@ -699,9 +714,9 @@ static VkResult allocate_sparse_local(Compute *c,const CitronKVRange *ranges,uin
         return VK_ERROR_FEATURE_NOT_PRESENT;
     }
     VkMemoryAllocateInfo alloc={.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,.allocationSize=local,.memoryTypeIndex=li};
-    CHECK(allocate_tracked(c,&alloc,&c->local_memory,"sparse-resident"));
+    CHECK(allocate_tracked(c,&alloc,&c->local_memory,"sparse-resident",&c->local_size));
     alloc.allocationSize=host; alloc.memoryTypeIndex=hi;
-    CHECK(allocate_tracked(c,&alloc,&c->sparse_host_memory,"sparse-host-kv"));
+    CHECK(allocate_tracked(c,&alloc,&c->sparse_host_memory,"sparse-host-kv",&c->sparse_host_size));
     VkSparseMemoryBind binds[2*CITRON_KV_MAX_RANGES+1];
     for (uint32_t i=0;i<n;i++)
         binds[i]=(VkSparseMemoryBind){.resourceOffset=layout[i].start,.size=layout[i].size,
@@ -789,10 +804,14 @@ int citron_compact_staging(Compute *c,const uint64_t *ranges,uint32_t count) {
     VkBuffer upload=c->buffer;
     VkDeviceMemory allocation=c->memory;
     void *mapped=c->mapped;
+    uint64_t freed_bytes=c->memory_size;
     c->buffer=VK_NULL_HANDLE;
     c->memory=VK_NULL_HANDLE;
+    c->memory_size=0;
     c->mapped=NULL;
     VkResult rc=create_mapped_buffer(c,bytes+c->host_table_bytes,1);
+    if (c->memory_trace && freed_bytes)
+        fprintf(stderr, "citron memory freed upload arena: bytes=%" PRIu64 "\n", freed_bytes);
     if (rc==VK_SUCCESS)
         for (uint32_t i=0;i<count;i++)
             if (!(spans[i].device>>32))

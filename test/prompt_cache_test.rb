@@ -60,6 +60,15 @@ class PromptCacheTest < Minitest::Test
     def clear_dispatch_widths = @dispatch_widths.clear
   end
 
+  # Simulates a device allocation failure mid-request: the first dispatch
+  # succeeds, any later one raises like an exhausted GPU arena.
+  class FailingTarget < Target
+    def prefill(ids)
+      raise 'simulated allocation failure' if prefill_calls.any?
+      super
+    end
+  end
+
   class FakeDraftGraph
     attr_reader :taps, :device_arena_bytes, :host_selector_bytes
     def initialize
@@ -347,6 +356,56 @@ class PromptCacheTest < Minitest::Test
       assert_equal 3,warm(cache,[1,2,3,9])
       @sampling = Citron::Sampling.new(temperature:0.5,top_k:4)
       assert_equal 3,warm(cache,[1,2,3,4])
+    end
+  end
+
+  def test_failed_dispatch_releases_graph_and_the_same_cache_rebuilds
+    cache = Citron::PromptCache.new(nil,nil,32768,sessions:4,ram_mib:8192)
+    opens = 0
+    open = ->(*, **, &ready) do
+      opens += 1
+      ready.call(opens == 1 ? FailingTarget.new : Target.new)
+    end
+    Citron::Qwen4Verifier.stub(:open, open) do
+      assert_equal 0,warm(cache,[1,2,3],'A')
+      error = assert_raises(RuntimeError) { warm(cache,[1,2,3,4],'A') }
+      assert_equal 'simulated allocation failure',error.message
+      refute cache.graph_ready?
+      assert_equal 0,cache.cached_tokens
+      assert_nil cache.instance_variable_get(:@target)
+      assert_nil cache.instance_variable_get(:@lifetime)
+      assert_equal 0,warm(cache,[1,2,3,4],'A')
+      assert_equal 2,opens
+    end
+  ensure
+    cache&.close
+  end
+
+  def test_cleanup_failure_does_not_mask_the_original_error_or_leave_stale_state
+    cache = Citron::PromptCache.new(nil,nil,32768,sessions:4,ram_mib:8192)
+    open = ->(*, **options, &ready) do
+      options.fetch(:lifetime).defer { raise 'cleanup failed' }
+      ready.call(FailingTarget.new)
+    end
+    Citron::Qwen4Verifier.stub(:open, open) do
+      assert_equal 0,warm(cache,[1,2,3],'A')
+      error = assert_raises(RuntimeError) { warm(cache,[1,2,3,4],'A') }
+      assert_equal 'simulated allocation failure',error.message
+      refute cache.graph_ready?
+      assert_equal 0,cache.cached_tokens
+      assert_nil cache.instance_variable_get(:@target)
+      assert_nil cache.instance_variable_get(:@lifetime)
+      assert_equal 0,warm(cache,[1,2,3,4],'A')
+      error = assert_raises(RuntimeError) { cache.close }
+      assert_equal 'cleanup failed',error.message
+      refute cache.graph_ready?
+      assert_equal 0,cache.cached_tokens
+    end
+  ensure
+    begin
+      cache&.close
+    rescue StandardError
+      nil
     end
   end
 end

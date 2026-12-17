@@ -2,6 +2,11 @@
 #include <vulkan/vulkan.h>
 #include "kv_sparse_layout.h"
 
+/* Internal status, never returned by a Vulkan driver: the Citron memory guard
+ * rejected an allocation before vkAllocateMemory was called. Ruby mirrors this
+ * value as Citron::Compute::GUARD_REJECTED and raises MemoryGuardError for it. */
+#define CITRON_GUARD_REJECTED ((VkResult)-1000000)
+
 typedef struct Compute Compute;
 void citron_free(Compute *c);
 void citron_workspace_masks(Compute *c, uint32_t private_mask, uint32_t shared_mask);

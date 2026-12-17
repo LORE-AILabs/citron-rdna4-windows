@@ -37,6 +37,35 @@ class ServerTest < Minitest::Test
     @server.instance_variable_set(:@cache, @cache)
   end
 
+  def test_close_cleans_vocab_even_when_cache_cleanup_fails
+    server = Citron::Server.allocate
+    cache = Object.new
+    cache.define_singleton_method(:close) { raise 'cleanup failed' }
+    server.instance_variable_set(:@cache, cache)
+    vocab = Object.new
+    server.instance_variable_set(:@vocab, vocab)
+    closed = []
+    Citron::Vocab.stub(:close, ->(v) { closed << v }) do
+      error = assert_raises(RuntimeError) { server.close }
+      assert_equal 'cleanup failed', error.message
+    end
+    assert_equal [vocab], closed
+  end
+
+  def test_close_cleans_cache_then_vocab_in_order
+    server = Citron::Server.allocate
+    calls = []
+    cache = Object.new
+    cache.define_singleton_method(:close) { calls << :cache }
+    server.instance_variable_set(:@cache, cache)
+    vocab = Object.new
+    server.instance_variable_set(:@vocab, vocab)
+    Citron::Vocab.stub(:close, ->(_v) { calls << :vocab }) do
+      server.close
+    end
+    assert_equal [:cache, :vocab], calls
+  end
+
   def request(data, path = '/v1/chat/completions', pieces: [])
     res = Response.new(200)
     req = Request.new(path, 'POST', JSON.generate(data))

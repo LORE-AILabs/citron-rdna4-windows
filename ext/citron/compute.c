@@ -60,6 +60,7 @@ static VALUE create(int argc, VALUE *argv, VALUE self) {
                            RSTRING_LEN(shader), ancestor ? ancestor->gpu : NULL, index, device_error, NUM2INT(profile),
                            NUM2UINT(table), NUM2UINT(shared), NUM2UINT(workspace));
     if (*device_error) rb_raise(rb_eArgError, "%s", device_error);
+    if (status == CITRON_GUARD_REJECTED) rb_raise(rb_eRuntimeError, "citron memory guard rejected allocation");
     if (status) rb_raise(rb_eRuntimeError, "Vulkan returned %d", status);
     ctx->parent = ancestor;
     if (ancestor) ++ancestor->references;

@@ -7,8 +7,19 @@ module Citron
     class Lifetime
       def initialize = @cleanup = []
       def defer(&cleanup) = @cleanup << cleanup
+
+      # Exception-safe: every callback runs exactly once in reverse registration
+      # order even when one fails; the first failure is re-raised afterwards.
       def close
-        @cleanup.pop.call until @cleanup.empty?
+        first_error = nil
+        until @cleanup.empty?
+          begin
+            @cleanup.pop.call
+          rescue StandardError => error
+            first_error ||= error
+          end
+        end
+        raise first_error if first_error
       end
     end
 
@@ -65,8 +76,16 @@ module Citron
       end
     end
 
+    # Must match CITRON_GUARD_REJECTED in src/compute.h: the guard rejected the
+    # allocation before the driver was asked, so this is not driver out-of-memory.
+    GUARD_REJECTED = -1_000_000
+
     def self.check(status, operation = nil)
-      raise InferenceDiagnostics::VulkanError.new(status,operation) unless status.zero?
+      return if status.zero?
+      if status == GUARD_REJECTED
+        raise InferenceDiagnostics::MemoryGuardError.new(status,operation)
+      end
+      raise InferenceDiagnostics::VulkanError.new(status,operation)
     end
 
     def self.open(bytes, shader, parent: nil, gpu_index: nil, profile_decode: false, host_table_bytes: 0, shared_buffers: 0, workspace_bytes: 0, lifetime: nil)
