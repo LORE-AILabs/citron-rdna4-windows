@@ -34,6 +34,8 @@ The existing BETA.md requires stable greedy expected-token fixtures, investigati
 
 The fresh clone failed because Tuning defaults to the process ENV: an inherited CITRON_PREFILL_MICROBATCH overrides 16384 to 4096 and makes a nil requested batch invalid. This explains the two observed tuning test failures. Use an existing fresh checkout and run the release check in a subshell after removing inherited CITRON_* variables. Do not globally change experimental settings. A successful retry is needed before marking R1 complete. Follow-up test hygiene: pass env: {} to default-policy unit tests and isolate release test subprocesses from ambient tuning without changing production configuration. Escalate if the clean run still fails.
 
+Clean recursive clones must also fetch the pinned LangFix LFS object before `rake release_check`. If `ext/citron/langfix.rb` reports a Git LFS pointer, run `git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt`, verify the checkpoint hash, then rerun the release check. Do not treat the pointer as the checkpoint or waive R1 for a pointer checkout.
+
 ## Deferred further exploration (not beta gates)
 
 | ID | Activity | Reopen condition |

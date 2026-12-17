@@ -4,13 +4,17 @@ The candidate is tested historically on native Linux with Mesa RADV, gfx1201 and
 
 ## Build
 
-Follow the [quick start](../README.md#quick-start). To validate a checkout with no model download:
+Follow the [quick start](../README.md#quick-start). To validate a checkout without downloading the target GGUF model, explicitly fetch the pinned LangFix checkpoint needed by the build check:
 
 ```sh
-git submodule update --init --recursive
+git lfs install --skip-repo
+GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --recursive
+git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt
 JOBS=8 rake release_check
 bin/citron --help
 ```
+
+Use `--skip-repo` when validating an existing checkout: this repository ships a privacy `pre-push` hook under `.githooks`, and a plain `git lfs install` exits 2 trying to add its own hook. `--skip-repo` sets the LFS filters without replacing the hook. A fresh clone runs `git lfs install` before the repository exists, so it needs no flag.
 
 The check builds native C/ggml/Ruby and shaders, runs portable and native-backed tests and validates SPIR-V. It is not a physical inference test. Optional comparison tools: `rake reference`; extra GPU diagnostics: `rake diagnostics`. For portable tests only: `rake policy_test`.
 
@@ -51,5 +55,7 @@ bin/citron --listen 127.0.0.1:8083 --ui --model "$CITRON_MODEL" \
 ```
 
 Open http://127.0.0.1:8083/ in a browser. Do not expose unauthenticated HTTP. Reasoning options: off, low, high, xhigh. The launcher uses reasoning off; direct CLI defaults differ, so specify parameters explicitly for benchmarks. Use max_tokens in HTTP requests and max-output-tokens for CLI. Streaming is supported through stream:true in the JSON body. API compatibility is a subset; consult [monitoring and alias](rx9070/HTTP-MONITORING.md).
+
+Completion request bodies, including JSON metadata and tools, are limited to 128 MiB; larger bodies receive HTTP 413 and the connection closes. At most eight HTTP clients are admitted at once, with one active inference. See the [security policy](../SECURITY.md) for the trusted-local-client boundary.
 
 For llama-swap, see [deployment](../deployment/rx9070/README.md). For failures, see [troubleshooting](TROUBLESHOOTING.md). For draft and larger contexts, see [experimental tuning](rx9070/EXPERIMENTAL.md), not the ordinary profile.

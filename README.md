@@ -47,8 +47,9 @@ sudo apt-get install -y git git-lfs ruby ruby-dev ruby-minitest ruby-webrick rak
   build-essential cmake libvulkan-dev mesa-vulkan-drivers vulkan-tools \
   glslc spirv-tools unzip ca-certificates curl
 git lfs install
-git clone --recurse-submodules https://github.com/tmasabari/citron-rdna4.git
+GIT_LFS_SKIP_SMUDGE=1 git clone --recurse-submodules https://github.com/tmasabari/citron-rdna4.git
 cd citron-rdna4
+git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt
 rake compile
 bin/citron --version
 ```

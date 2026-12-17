@@ -2,11 +2,17 @@ require 'minitest/autorun'
 require 'stringio'
 require 'net/http'
 require 'tmpdir'
+require 'timeout'
 require_relative '../lib/citron/server'
 
 class ServerTest < Minitest::Test
   Request = Struct.new(:path,:request_method,:body) do
     def [](name) = (name == 'content-type' ? 'application/json' : nil)
+    def body
+      data = values[2]
+      return data unless block_given?
+      yield data if data
+    end
   end
   Response = Struct.new(:status,:body,:chunked) do
     def []=(key,value)
@@ -93,6 +99,48 @@ class ServerTest < Minitest::Test
     ensure
       server.shutdown
       worker.join
+    end
+  end
+
+  def test_oversized_content_length_and_chunked_bodies_are_rejected_without_draining
+    @server.define_singleton_method(:request_body_limit) { 32 }
+    begin
+      server = @server.http('127.0.0.1', 0, nil)
+      port = server.listeners.first.addr[1]
+      worker = Thread.new { server.start }
+      begin
+        ["Content-Length: 33\r\n", "Transfer-Encoding: chunked\r\n"].each do |framing|
+          socket = TCPSocket.new('127.0.0.1', port)
+          begin
+            socket.write("POST /v1/completions HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n#{framing}\r\n")
+            socket.write("10\r\n#{'x' * 16}\r\n11\r\n#{'x' * 17}\r\n") if framing.start_with?('Transfer-Encoding')
+            response = begin
+              Timeout.timeout(2) { socket.read }
+            rescue Timeout::Error
+              'timed out waiting for rejection'
+            end
+            assert_match(/\AHTTP\/1\.1 413\b/, response)
+            assert_match(/connection: close/i, response)
+          ensure
+            socket.close
+          end
+        end
+        Net::HTTP.start('127.0.0.1', port, nil) do |http|
+          assert_equal '200', http.get('/health').code
+          body = '{"model":"not-a-model"}'
+          assert_equal '404', http.post('/v1/completions', body.ljust(32), {'Content-Type'=>'application/json'}).code
+          chunked = Net::HTTP::Post.new('/v1/completions', 'Content-Type'=>'application/json', 'Transfer-Encoding'=>'chunked')
+          chunked.body_stream = StringIO.new(body)
+          assert_equal '404', http.request(chunked).code
+          utf8 = JSON.generate('model'=>'missing-é')
+          assert_equal '404', http.post('/v1/completions', utf8, {'Content-Type'=>'application/json'}).code
+          assert_equal '400', http.post('/v1/completions', '{', {'Content-Type'=>'application/json'}).code
+          assert_equal '200', http.get('/health').code
+        end
+      ensure
+        server.shutdown
+        worker.join
+      end
     end
   end
 

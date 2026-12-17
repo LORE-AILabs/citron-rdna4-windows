@@ -5,7 +5,8 @@ Start with the ordinary 16K or 32K profile on a clean environment and one GPU en
 | Symptom | Checks and recovery |
 |---|---|
 | Build fails on cooperative matrix GLSL extension | Use a recent glslc/shaderc with cooperative-matrix support; inspect glslc --version. The CI uses Ubuntu 26.04 packages. |
-| Missing native extension, shaders or dependencies | Run git submodule update --init --recursive, then rake compile. Check Git LFS and Ruby development headers. |
+| Missing native extension, shaders or dependencies | Run `GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --recursive`, then `rake compile`. Check Git LFS and Ruby development headers. If `ext/citron/langfix.rb` reports a Git LFS pointer, run `git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt` and verify the 30,046,716-byte checkpoint before rebuilding. |
+| `git lfs install` exits 2 with "Hook already exists: pre-push" | The repo ships a privacy `pre-push` hook under `.githooks`. Inside an existing checkout run `git lfs install --skip-repo` to set the LFS filters without replacing the hook. A fresh clone runs `git lfs install` before the repo exists, so it needs no flag. |
 | Wrong GPU or unsupported device | Inspect vulkaninfo --summary; set CITRON_GPU to the verified RX 9070 index. Automatic selection may prefer another supported board. |
 | Missing shard / tensor / checksum mismatch | Follow [model setup](rx9070/MODEL-SETUP.md); the adjacent second shard must match the tested PLE. Do not rename unrelated weights. |
 | HTTP 500 on first generation, while health works | Graph is lazy. Inspect server stderr and /api/status; verify memory budget, other GPU engines, model pair and GPU. |

@@ -9,7 +9,9 @@ Current beta scope: ordinary 16K/32K/64K, 32/4096/4096 physical batches, exact [
 ## 1. Verify build and source
 
 ```sh
-git submodule update --init --recursive
+git lfs install --skip-repo
+GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --recursive
+git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt
 git rev-parse HEAD
 JOBS=8 rake release_check
 ruby diagnostics/check-public-tree.rb
