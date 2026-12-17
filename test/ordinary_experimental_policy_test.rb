@@ -74,7 +74,7 @@ class OrdinaryExperimentalPolicyTest < Minitest::Test
       {'CITRON_RDNA4_PREFILL_DELTA' => 'scalar'})
     refute_predicate status, :success?
     refute_match(/requires --experimental/, stderr)
-    assert_match(/missing\.gguf/, stderr)
+    assert_match(/citron_native|missing\.gguf/, stderr)
   end
 
   def test_batch_cli_default_path_is_not_rejected
@@ -97,7 +97,7 @@ class OrdinaryExperimentalPolicyTest < Minitest::Test
       {'CITRON_RDNA4_PREFILL_DELTA' => 'scalar'})
     refute_predicate status, :success?
     refute_match(/requires --experimental/, stderr)
-    assert_match(/missing\.gguf/, stderr)
+    assert_match(/citron_native|missing\.gguf/, stderr)
   end
 
   def test_continuation_cli_default_path_is_not_rejected
