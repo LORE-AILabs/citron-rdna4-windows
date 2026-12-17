@@ -64,6 +64,20 @@ class PromptCacheTest < Minitest::Test
     cache&.close
   end
 
+  def test_ordinary_graph_schedule_does_not_depend_on_first_prompt_length
+    [32,4096].each do |batch|
+      [3,24].each do |length|
+        cache = Citron::PromptCache.new(nil,nil,32768,tuning:Citron::Tuning.new(prefill_batch:batch))
+        open = ->(*, **options, &ready) do
+          assert_nil options.fetch(:prompt_tokens), "batch #{batch}, first length #{length}"
+          ready.call(Target.new)
+        end
+        Citron::Qwen4Verifier.stub(:open,open) { warm(cache,Array.new(length,1),reuse:false) }
+        cache.close
+      end
+    end
+  end
+
   def test_explicit_microbatch_preserves_logical_checkpoint_span
     previous = ENV.delete('CITRON_PREFILL_CHECKPOINT_TOKENS')
     tuning = Citron::Tuning.new(prefill_batch:16384,env:{'CITRON_PREFILL_MICROBATCH'=>'4096'})

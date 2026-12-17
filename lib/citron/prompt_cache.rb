@@ -38,7 +38,7 @@ module Citron
       stage = :bind
       sampling = sampling.for_generation(@vocab, ids)
       adaptive_enabled = @tuning.adaptive_for(sampling.greedy_throughout?)
-      bind(sampling,ids.size-1)
+      bind(sampling)
       stage = :select_session
       boundary = ids.size - 1
       position = select_session(key,ids,boundary,reuse)
@@ -154,7 +154,7 @@ module Citron
 
     private
 
-    def bind(sampling,prompt_tokens)
+    def bind(sampling)
       # Record the long-prompt schedules once; the same graphs accept short tails.
       batch = @tuning.prefill_batch || Qwen4.prefill_batch(@capacity, model: @model, capacity: @capacity, verifier: !!@draft, looped: @looped)
       candidates = sampling.greedy_throughout? ? 1 : sampling.top_k
@@ -171,7 +171,7 @@ module Citron
       warn "citron server graph: context=#{@capacity} batch=#{batch} requested_batch=#{requested} draft_width=#{draft ? @tuning.width : 0} confidence=#{@tuning.confidence} checkpoint_span=#{span} reusable_tails=#{reusable_tails}"
       Qwen4Verifier.open(@model,@capacity,gpu_index:@gpu_index,langfix:@langfix,candidates:candidates,sampling:sampling,
                          taps:draft ? draft.taps : [],batch:batch,ordinary:!draft,looped:@looped,device_features:true,
-                         lifetime:@lifetime,prompt_tokens:reusable_tails ? nil : prompt_tokens,draft_arena_bytes:draft ? draft.device_arena_bytes : 0,
+                         lifetime:@lifetime,prompt_tokens:nil,draft_arena_bytes:draft ? draft.device_arena_bytes : 0,
                          draft_host_bytes:draft ? draft.host_selector_bytes : 0) do |target|
         @target = target
         draft&.run(buffers:target.draft_buffers,lifetime:@lifetime) { |handle| @drafter = handle }

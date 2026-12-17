@@ -54,7 +54,13 @@ int main(int argc, char **argv) {
     auto mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
     ggml_backend_dev_t devices[2] = {};
-    if (std::getenv("CITRON_REFERENCE_VULKAN")) {
+    mp.devices = devices; // A null pointer means all available devices, not CPU only.
+    const bool use_vulkan = std::getenv("CITRON_REFERENCE_VULKAN") != nullptr;
+    if (!use_vulkan && ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_ACCEL)) {
+        std::fprintf(stderr, "CPU reference cannot isolate registered ACCEL backend\n");
+        return 1;
+    }
+    if (use_vulkan) {
         ggml_backend_load_all();
         devices[0] = ggml_backend_dev_by_name("Vulkan0");
         if (!devices[0] || !std::strstr(ggml_backend_dev_description(devices[0]), "7900 XTX")) {
@@ -71,6 +77,7 @@ int main(int argc, char **argv) {
     cp.n_batch = cp.n_ubatch = 1;
     cp.n_threads = cp.n_threads_batch = 8;
     cp.type_k = cp.type_v = GGML_TYPE_Q8_0;
+    if (!use_vulkan) cp.offload_kqv = cp.op_offload = false;
     Capture capture{argc == 5 ? argv[3] : "", std::regex(argc == 5 ? argv[4] : "")};
     if (argc == 5) {
         cp.cb_eval = capture_tensor;

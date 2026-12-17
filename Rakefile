@@ -7,7 +7,7 @@ LLAMA_SRC = 'deps/llama.cpp'
 LLAMA_BUILD = File.expand_path(ENV.fetch('LLAMA_BUILD', 'build/llama-vulkan'))
 
 task :submodule do
-  abort 'Initialize llama.cpp with git submodule update --init' unless File.file?("#{LLAMA_SRC}/CMakeLists.txt")
+  abort 'Initialize llama.cpp with GIT_LFS_SKIP_SMUDGE=1 git submodule update --init' unless File.file?("#{LLAMA_SRC}/CMakeLists.txt")
 end
 
 desc 'Build the Ruby extension with statically linked llama.cpp and ggml'
@@ -69,6 +69,7 @@ task reference: :submodule do
   cxx = [ENV.fetch('CXX', 'c++'), '-O2', "-I#{LLAMA_SRC}/include", "-I#{LLAMA_SRC}/ggml/include"]
   libs = ["-L#{libdir}", "-Wl,-rpath,#{libdir}"]
   sh(*cxx, 'diagnostics/reference-logits.cpp', '-o', 'build/reference-logits', *libs, '-lllama', '-lggml', '-lggml-base')
+  sh(*cxx, 'diagnostics/reference-greedy.cpp', '-o', 'build/reference-greedy', *libs, '-lllama', '-lggml', '-lggml-base')
   sh(*cxx, 'diagnostics/bench-matvec.cpp', '-o', 'build/bench-matvec', *libs, '-lggml-vulkan', '-lggml-base')
 end
 
