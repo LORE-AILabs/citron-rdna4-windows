@@ -2,6 +2,7 @@
 # Compare CPU and GPU Q4_K projections using identical captured activations,
 # then compare sampled rows to dequantized weights and FP64 dot products.
 # Captures contain token-derived data; keep them private.
+# Fixture-specific Qwen4-35B-A3B projection diagnostic (Q4_K [2048,12288], positions 0/2/14/19).
 require 'json'
 require_relative '../lib/citron/qwen4'
 require_relative '../lib/citron/weights'
@@ -64,7 +65,13 @@ def gpu_q4_weights(packed)
 end
 
 abort "usage: #{$0} MODEL CPU_FIRST_MIX_DIR CPU_DETAIL_DIR GPU" unless ARGV.size == 4
-model_path, mix_dir, cpu_dir, gpu = ARGV
+model_path, mix_dir, cpu_dir, gpu_arg = ARGV
+begin
+  gpu = Integer(gpu_arg,10)
+rescue ArgumentError
+  abort 'GPU index must be a nonnegative integer'
+end
+abort 'GPU index must be a nonnegative integer' if gpu.negative?
 model = Citron::GGUF.new(model_path)
 tensor = model.tensors.fetch('blk.0.attn_qkv_gate.weight')
 abort 'unexpected projection' unless tensor.type == 'Q4_K' && tensor.dims == [2048, 12288]
@@ -81,8 +88,9 @@ prepare = [2, 64, [src, 0, 0, 0, 0, quantized, 0].fill(0, 7...16)]
 graph.instance_variable_set(:@dispatches, [prepare, projection])
 stride = Citron::Weights.row_size(tensor)
 decoder = Citron::Weights.decoder(tensor)
-graph.run(gpu_index: Integer(gpu, 10)) do |ctx, arena, name|
-  warn name
+graph.run(gpu_index: gpu) do |ctx, arena, name|
+  warn JSON.generate(event: 'qkv_reference_device', gpu_index: gpu, device: name,
+                     fixture: 'Q4_K [2048,12288] positions 0/2/14/19')
   File.open(model_path, 'rb') do |io|
     [0, 2, 14, 19].each do |pos|
       activation = File.binread(File.join(mix_dir, "#{pos}-hc_mixed-0.bin"))
@@ -119,7 +127,7 @@ graph.run(gpu_index: Integer(gpu, 10)) do |ctx, arena, name|
       abort 'degenerate oracle' unless sums[0].positive? && sums.all?(&:finite?)
       results = sums.drop(1).map { |sum| Math.sqrt(sum / sums[0]) }
       abort 'backend arithmetic does not match reconstructed oracle' unless results.last(2).all? { |value| value < 1e-5 }
-      puts JSON.generate(position: pos, rows: 512, cpu_vs_float_rel_l2: results[0],
+      puts JSON.generate(gpu_index: gpu, device: name, position: pos, rows: 512, cpu_vs_float_rel_l2: results[0],
         gpu_vs_float_rel_l2: results[1], cpu_vs_backend_oracle_rel_l2: results[2],
         gpu_vs_backend_oracle_rel_l2: results[3], max_abs: maxima)
     end

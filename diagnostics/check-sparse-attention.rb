@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 # Compare the optimized sparse decode kernel with direct CPU attention.
+# Microprobe for Qwen4-35B-A3B sparse decode geometry (dim=256, heads=8, split=32), not a model validator.
 require_relative '../lib/citron/compute'
 
 dim, heads, positions, split = 256, 8, 96, 32

@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 # Compare both production merge operations with a scalar softmax merge.
+# Microprobe for Qwen4-35B-A3B attention merge geometry (dim=256, tiles=128), not a model validator.
 require_relative '../lib/citron/compute'
 
 dim = 256

@@ -3,12 +3,22 @@ require_relative '../lib/citron/prompt_cache'
 
 class PromptCacheTest < Minitest::Test
   # Model the distinction between position-indexed attention rows and recurrent
-  # state, which can rewind only to a saved boundary.
+  # state, which can rewind only to a saved boundary. Dispatch widths mirror
+  # PrefillPolicy so a graph recorded from one prompt length is exercised by
+  # later requests on the same cache.
   class Target
-    attr_reader :tokens, :prefill_calls
-    def initialize
+    attr_reader :tokens, :prefill_calls, :dispatch_widths, :tails, :step_inputs
+    def initialize(batch: 32, prompt_tokens: nil, ordinary: true)
       @tokens, @rows = [], []
       @prefill_calls = []
+      @dispatch_widths = Hash.new(0)
+      @step_inputs = []
+      @batch = batch
+      @tails = if ordinary
+                 Citron::PrefillPolicy.tail_modes(batch,prompt_tokens)
+               else
+                 Citron::PrefillPolicy.tail_modes(batch,prompt_tokens,committed_short:true)
+               end
     end
     def position = @tokens.size
     def state_bytes = 16
@@ -17,14 +27,26 @@ class PromptCacheTest < Minitest::Test
     def rewind(n,state)
       raise 'wrong checkpoint' unless (state || 0) == n
       @tokens.slice!(n..)
+      @rows.slice!(n..)
       raise 'wrong attention rows' unless @rows.first(n) == @tokens
     end
     def prefill(ids)
       @prefill_calls << ids.size
-      n = position
-      @rows[n,ids.size] = ids
+      base = position
+      Citron::PrefillPolicy.each_batch(ids.size,@batch,@tails) do |offset,width,_mode|
+        @dispatch_widths[width] += 1
+        yield base+offset,width
+      end
+      @rows[base,ids.size] = ids
       @tokens.concat(ids)
-      yield n,ids.size
+    end
+    def step(id)
+      @step_inputs << id
+      n = position
+      @rows[n] = id
+      @tokens << id
+      next_id = 100 + (((id+1)*131 + n*17 + @tokens.first(4).sum*7) % 800)
+      [next_id,1.0].pack('L<e')
     end
     def transfer_kv(n, data=nil)
       if data
@@ -33,10 +55,41 @@ class PromptCacheTest < Minitest::Test
         @rows.first(n)
       end
     end
+    def draft_buffers = Array.new(6) { Object.new }
+    def accumulate_prefill_times(_sums) = nil
+    def clear_dispatch_widths = @dispatch_widths.clear
+  end
+
+  class FakeDraftGraph
+    attr_reader :taps, :device_arena_bytes, :host_selector_bytes
+    def initialize
+      @taps = [4,8,12,16,20]
+      @device_arena_bytes = 4096
+      @host_selector_bytes = 2048
+    end
+    def run(buffers:, lifetime:)
+      raise 'expected shared draft buffers' unless buffers.size == 6
+      yield FakeDrafter.new
+    end
+  end
+
+  class FakeDrafter
+    def initialize = @state = []
+    def state_bytes = 16
+    def snapshot = @state.dup
+    def rewind(state) = @state = state ? state.dup : []
+    def inject(pos,n,data=nil,source_row:0,defer:false)
+      @state << [pos,n,source_row,defer]
+    end
+    def flush_injection = nil
   end
 
   def setup
     @sampling = Citron::Sampling.new
+  end
+
+  def greedy
+    Citron::Sampling.new(reasoning: 'off',temperature: 0,presence_penalty: 0,repetition_penalty: 1)
   end
 
   def with_cache(sessions: 4, ram_mib: 8192)
@@ -44,12 +97,136 @@ class PromptCacheTest < Minitest::Test
     open = ->(*, **, &ready) { ready.call(Target.new) }
     Citron::Qwen4Verifier.stub(:open, open) { yield cache }
   ensure
-    cache.close
+    cache&.close
   end
 
   def warm(cache, ids, key=nil, reuse:true)
     cache.generate(ids,0,sampling:@sampling,seed:1,reuse:reuse,key:key)
     cache.cached_tokens
+  end
+
+  def open_recorder(opens, targets)
+    lambda do |*_args, **options, &ready|
+      opens << options
+      target = Target.new(batch: options.fetch(:batch),prompt_tokens: options[:prompt_tokens],
+                          ordinary: options.fetch(:ordinary,true))
+      targets << target
+      ready.call(target)
+    end
+  end
+
+  def related_prompts(first_length, second_length)
+    base = Array.new([first_length,second_length].max) { |i| ((i*11+3) % 29)+1 }
+    [base.first(first_length),base.first(second_length)]
+  end
+
+  def generate(cache, ids, limit, sampling, reuse:, key: 'session')
+    emitted = []
+    cache.generate(ids,limit,sampling:sampling,seed:1,reuse:reuse,key:key) { |id| emitted << id }
+    emitted
+  end
+
+  def verify_same_cache(first_ids, second_ids, batch, draft:)
+    sampling = greedy
+    @reuse_cases.each do |reuse|
+      fresh_cache = fresh_target = fresh_opens = fresh_emitted = nil
+      same_cache = same_target = same_opens = same_emitted = nil
+      common = if draft
+                 lambda do |&work|
+                   Citron::DraftGraph.stub(:new, ->(*, **) { FakeDraftGraph.new }) do
+                     Citron::DFlash2.stub(:decode, lambda { |target, _drafter, _vocab, anchor, limit, _capacity, _width,
+                                                        sample, rng, _draft_rng, _confidence, _adaptive, &emit|
+                       token = anchor
+                       count = 0
+                       while count < limit
+                         emit.call(token)
+                         count += 1
+                         break if count >= limit
+                         token = sample.sample(target.step(token),rng)
+                       end
+                       [0,count,0,0,{}]
+                     }) { work.call }
+                   end
+                 end
+               else
+                 ->(&work) { work.call }
+               end
+      Citron::Vocab.stub(:eog?, ->(*_) { false }) do
+        common.call do
+          fresh_opens, fresh_targets = [], []
+          fresh_cache = Citron::PromptCache.new(nil,nil,32768,
+            **{draft: draft,tuning: Citron::Tuning.new(draft: draft,prefill_batch: batch)}.compact,
+            sessions: 4,ram_mib: 8192)
+          fresh_open = open_recorder(fresh_opens,fresh_targets)
+          fresh_emitted = Citron::Qwen4Verifier.stub(:open,fresh_open) do
+            generate(fresh_cache,second_ids,2,sampling,reuse: reuse)
+          end
+          fresh_target = fresh_targets.fetch(0)
+
+          same_opens, same_targets = [], []
+          same_cache = Citron::PromptCache.new(nil,nil,32768,
+            **{draft: draft,tuning: Citron::Tuning.new(draft: draft,prefill_batch: batch)}.compact,
+            sessions: 4,ram_mib: 8192)
+          same_open = open_recorder(same_opens,same_targets)
+          same_emitted = Citron::Qwen4Verifier.stub(:open,same_open) do
+            generate(same_cache,first_ids,2,sampling,reuse: true)
+            same_target = same_targets.fetch(0)
+            same_target.clear_dispatch_widths
+            generate(same_cache,second_ids,2,sampling,reuse: reuse)
+          end
+          same_target = same_targets.fetch(0)
+
+          assert_equal 1, fresh_opens.size, "fresh graph count (#{first_ids.size}->#{second_ids.size}, bi=#{batch}, draft=#{!!draft})"
+          assert_equal 1, same_opens.size, "same-cache graph count (#{first_ids.size}->#{second_ids.size}, bi=#{batch}, draft=#{!!draft})"
+          assert_nil fresh_opens.first.fetch(:prompt_tokens)
+          assert_nil same_opens.first.fetch(:prompt_tokens)
+          assert_equal fresh_opens.first.fetch(:batch), same_opens.first.fetch(:batch)
+          assert_equal fresh_opens.first.fetch(:ordinary,true), same_opens.first.fetch(:ordinary,true)
+          assert_equal !!draft, !same_opens.first.fetch(:ordinary,true)
+          assert_equal fresh_target.tails, same_target.tails
+          assert_equal fresh_emitted, same_emitted, "generated tokens (#{first_ids.size}->#{second_ids.size}, reuse=#{reuse}, draft=#{!!draft})"
+          assert_equal fresh_target.tokens, same_target.tokens
+          assert_equal fresh_target.position, same_target.position
+          if reuse
+            allowed = [batch] + fresh_target.tails.map(&:first) + [1]
+            assert_empty same_target.dispatch_widths.keys - allowed
+            prefilled = same_target.dispatch_widths.sum { |width,count| width*count }
+            assert_equal second_ids.size-1-same_cache.cached_tokens, prefilled
+            assert_operator same_cache.cached_tokens, :>=, 0
+          else
+            assert_equal 0, same_cache.cached_tokens
+            assert_equal fresh_target.dispatch_widths, same_target.dispatch_widths,
+              "dispatch widths (#{first_ids.size}->#{second_ids.size}, batch=#{batch}, draft=#{!!draft})"
+            assert_equal second_ids.size-1, same_target.dispatch_widths.sum { |width,count| width*count }
+          end
+          if draft
+            assert_equal [4,8,12,16,20], same_opens.first.fetch(:taps)
+            assert_equal 4096, same_opens.first.fetch(:draft_arena_bytes)
+            assert_equal 2048, same_opens.first.fetch(:draft_host_bytes)
+            assert_equal false, same_opens.first.fetch(:ordinary)
+          end
+        end
+      end
+    ensure
+      fresh_cache&.close
+      same_cache&.close
+    end
+  end
+
+  def test_same_cache_ordinary_graph_reuse_matches_fresh_schedules_and_tokens
+    @reuse_cases = [true,false]
+    [[3,4097,4096],[4097,3,4096],[3,33,32],[33,3,32],[24,22088,4096]].each do |first_length,second_length,batch|
+      first_ids, second_ids = related_prompts(first_length,second_length)
+      verify_same_cache(first_ids,second_ids,batch,draft: nil)
+    end
+  end
+
+  def test_same_cache_dflash_graph_reuse_matches_fresh_schedules_and_tokens
+    @reuse_cases = [true,false]
+    [[3,4097,4096],[4097,3,4096],[3,33,32],[33,3,32],[24,22088,4096]].each do |first_length,second_length,batch|
+      first_ids, second_ids = related_prompts(first_length,second_length)
+      verify_same_cache(first_ids,second_ids,batch,draft: '/fixture/dflash.gguf')
+    end
   end
 
   def test_explicit_prefill_batch_reaches_graph
@@ -70,7 +247,7 @@ class PromptCacheTest < Minitest::Test
         cache = Citron::PromptCache.new(nil,nil,32768,tuning:Citron::Tuning.new(prefill_batch:batch))
         open = ->(*, **options, &ready) do
           assert_nil options.fetch(:prompt_tokens), "batch #{batch}, first length #{length}"
-          ready.call(Target.new)
+          ready.call(Target.new(batch: batch,prompt_tokens: options[:prompt_tokens]))
         end
         Citron::Qwen4Verifier.stub(:open,open) { warm(cache,Array.new(length,1),reuse:false) }
         cache.close

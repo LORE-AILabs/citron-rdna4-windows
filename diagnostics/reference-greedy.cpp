@@ -1,17 +1,29 @@
 // CPU-only Q8_0 KV greedy continuation for a fixed little-endian token stream.
+// Natural mode stops at EOG; strict mode requires exactly COUNT non-EOG tokens.
 #include "llama.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <limits>
 #include <vector>
 
 int main(int argc, char **argv) {
-    if (argc != 5) {
-        std::fprintf(stderr, "usage: %s MODEL TOKENS CONTEXT COUNT\n", argv[0]);
+    if (argc != 5 && argc != 6) {
+        std::fprintf(stderr, "usage: %s MODEL TOKENS CONTEXT COUNT [natural|strict]\n", argv[0]);
+        return 1;
+    }
+    const char *mode = argc == 6 ? argv[5] : "natural";
+    bool strict = false;
+    if (std::strcmp(mode, "natural") == 0) {
+        strict = false;
+    } else if (std::strcmp(mode, "strict") == 0) {
+        strict = true;
+    } else {
+        std::fprintf(stderr, "mode must be natural or strict\n");
         return 1;
     }
     char *end = nullptr;
@@ -61,6 +73,9 @@ int main(int argc, char **argv) {
     };
     bool ok = true;
     for (auto token : ids) if (!process(token)) { ok = false; break; }
+    long emitted = 0;
+    const char *termination = "count";
+    bool hit_eog = false;
     for (long i = 0; ok && i < count; ++i) {
         const float *logits = llama_get_logits_ith(ctx, -1);
         if (!logits) { ok = false; break; }
@@ -70,10 +85,19 @@ int main(int argc, char **argv) {
             break;
         }
         const auto next = static_cast<llama_token>(std::max_element(logits, logits + size) - logits);
-        if (llama_vocab_is_eog(vocab, next)) break;
+        if (llama_vocab_is_eog(vocab, next)) {
+            termination = "eog";
+            hit_eog = true;
+            break;
+        }
         std::printf("%d\n", next);
-        if (i + 1 < count && !process(next)) ok = false;
+        ++emitted;
+        if (i + 1 < count && !process(next)) { ok = false; break; }
     }
+    if (!ok) termination = "error";
+    if (strict && hit_eog) ok = false;
+    std::fprintf(stderr, "reference-greedy summary: {\"requested\":%ld,\"emitted\":%ld,\"termination\":\"%s\",\"mode\":\"%s\"}\n",
+                 count, emitted, termination, strict ? "strict" : "natural");
     llama_batch_ext_free(batch);
     llama_free(ctx);
     llama_model_free(model);
