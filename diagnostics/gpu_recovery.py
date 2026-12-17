@@ -26,6 +26,11 @@ INTENT = re.compile(r"citron memory (\S+): bytes=(\d+) heap=(\d+) local=([01]) t
 OUTCOME = re.compile(r"citron memory (\S+): (allocated|allocation failed|guard rejected) bytes=(\d+)(?: status=(-?\d+))?")
 FREE = re.compile(r"citron memory freed (\S+): bytes=(\d+)")
 INJECTION = re.compile(r"citron recovery injection case=(\d+) op=(\w+) ordinal=(\d+) status=(-?\d+)")
+PLAN = re.compile(
+    r"citron memory plan MiB: target=\d+\.\d{2} \(weights=\d+\.\d{2}\) workspace=\d+\.\d{2} "
+    r"draft=\d+\.\d{2} resident=\d+\.\d{2} host_selector=\d+\.\d{2} kv_payload=\d+\.\d{2} "
+    r"host_kv=\d+\.\d{2} planning_overhead=\d+\.\d{2}; payload estimate only; "
+    r"runtime guard remains authoritative; excludes host PLE page cache")
 
 
 def require(condition, message):
@@ -74,6 +79,11 @@ class Ledger:
                     del self.live[key]
             elif m := INJECTION.fullmatch(line):
                 injections.append((int(m[1]), m[2], int(m[3]), int(m[4])))
+            elif PLAN.fullmatch(line):
+                # Ruby-side memory-planning estimate (lib/citron/memory_plan.rb):
+                # "payload estimate only; runtime guard remains authoritative", so it
+                # carries no native allocation for the ledger to reconcile.
+                pass
             elif line.startswith("citron memory ") and not line.startswith("citron memory guard:"):
                 raise RuntimeError(f"unrecognized memory trace: {line}")
             elif line.startswith("citron recovery injection"):

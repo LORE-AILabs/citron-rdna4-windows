@@ -130,6 +130,34 @@ class LedgerTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             recovery.signature(500, data)
 
+    def test_plan_estimate_line_is_recognized_and_skipped(self):
+        # The engine's Ruby memory planner emits an informational MiB estimate
+        # (lib/citron/memory_plan.rb report): "payload estimate only; runtime guard
+        # remains authoritative". It is not a native allocation trace, so the ledger
+        # recognizes its exact shape, skips it, and leaves `live` untouched.
+        ledger = recovery.Ledger()
+        plan = ("citron memory plan MiB: target=13802.44 (weights=13373.37) "
+                "workspace=538.20 draft=0.00 resident=14340.64 host_selector=0.00 "
+                "kv_payload=360.00 host_kv=0.00 planning_overhead=0.00; payload estimate only; "
+                "runtime guard remains authoritative; excludes host PLE page cache")
+        entries, hits = ledger.consume(traces(plan, intent("resident"), allocated("resident"),
+                                              freed("resident")))
+        self.assertEqual(len(entries), 1)
+        self.assertFalse(hits)
+        self.assertEqual(dict(ledger.live), {})
+        ledger.empty()
+
+    def test_malformed_plan_line_still_rejected(self):
+        # Strictness is preserved: a plan-prefixed line that does not match the known
+        # estimate shape is still an unrecognized trace (no memory-guard weakening).
+        for log in ("citron memory plan MiB: garbage",
+                    "citron memory plan MiB: target=13802.44 (weights=x) workspace=0.00 "
+                    "draft=0.00 resident=0.00 host_selector=0.00 kv_payload=0.00 host_kv=0.00 "
+                    "planning_overhead=0.00; payload estimate only; runtime guard remains "
+                    "authoritative; excludes host PLE page cache"):
+            with self.subTest(log=log), self.assertRaises(RuntimeError):
+                recovery.Ledger().consume(log)
+
 
 class MockServer:
     """State/trace fixture, not a real server or GPU validation."""
