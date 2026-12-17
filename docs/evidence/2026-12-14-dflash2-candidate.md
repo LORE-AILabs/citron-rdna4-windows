@@ -4,7 +4,7 @@
 
 ## Provenance
 
-Operator reports `citron-dflash2-smoke.out` (17:05:11–17:11:43 UTC, 6m32s) and `citron-dflash2-speed.out` (17:15:13–17:18:33 UTC, 3m20s), 2026-12-14. JSONL reviewed; all scenarios completed with review_required, no blocked scenarios. Exact source `3f0d685bb38c3bc0db7765d1477212d71b9ecb08`, Ruby 3.3.8, kernel 7.0.0-48-generic, AMD Radeon RX 9070 RADV GFX1201 discrete GPU, Mesa 26.2.4-1ubuntu1~26.04.1, Vulkan 1.4.354. Submodules `7258196bf3df9cd7d78e8a00111f5412cf8c55da` and `437916421358627f2f0c8b4d43002bdb8feaa6a9`. All three pinned weight hashes matched in every scenario; see [model setup](../MODEL-SETUP.md). Private raw prompt bytes, token sequences, local paths and logs remain outside Git.
+Operator reports `citron-dflash2-smoke.out` (17:05:11–17:11:43 UTC, 6m32s) and `citron-dflash2-speed.out` (17:15:13–17:18:33 UTC, 3m20s), 2026-12-14. JSONL reviewed; all scenarios completed with review_required, no blocked scenarios. Exact source `3f0d685bb38c3bc0db7765d1477212d71b9ecb08`, Ruby 3.3.8, kernel 7.0.0-48-generic, AMD Radeon RX 9070 RADV GFX1201 discrete GPU, Mesa 26.2.4-1ubuntu1~26.04.1, Vulkan 1.4.354. Submodules `7258196bf3df9cd7d78e8a00111f5412cf8c55da` and `437916421358627f2f0c8b4d43002bdb8feaa6a9`. All three pinned weight hashes matched in every scenario; see [model setup](../GUIDE.md#tested-model-setup). Private raw prompt bytes, token sequences, local paths and logs remain outside Git.
 
 | Fixture | Tokens | Raw bytes SHA-256 | Token IDs SHA-256 (packed uint32 LE) |
 |---|---:|---|---|
@@ -68,4 +68,4 @@ The runner's review_required exit 2 is correct; thresholds and runner verdicts a
 
 ## Recommended configuration
 
-Use the explicit [guarded candidate launcher](../../../deployment/rx9070/serve-dflash2-candidate.rb), [parameter reference](../DFLASH2-PARAMETERS.md) and [deployment guide](../../../deployment/rx9070/README.md). Fixed width8, confidence0.35, adaptive off, PF08 on, 64K default; smaller contexts selectable. Benchmark defaults are greedy, reasoning off; agent sampling/reasoning overrides are request-level and do not inherit benchmark speed claims. The full-support acceptance tests remain available in [candidate design](../DFLASH2-SUPPORT-CANDIDATE.md).
+Use the explicit [guarded candidate launcher](../../deployment/rx9070/serve-dflash2-candidate.rb), [parameter reference](../EXPERIMENTS.md#recommended-dflash2--pf08-candidate-parameters) and [deployment guide](../../deployment/rx9070/README.md). Fixed width8, confidence0.35, adaptive off, PF08 on, 64K default; smaller contexts selectable. Benchmark defaults are greedy, reasoning off; agent sampling/reasoning overrides are request-level and do not inherit benchmark speed claims. The full-support acceptance tests remain available in [candidate design](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/rx9070/DFLASH2-SUPPORT-CANDIDATE.md).

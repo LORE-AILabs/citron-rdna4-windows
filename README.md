@@ -7,7 +7,7 @@
 
 A lightweight, native Vulkan inference engine for local AI agents and developer workflows. Built on [Citron](https://github.com/kazuho/citron) by Kazuho Oku, with RDNA4-specific compute and memory improvements for gfx1201.
 
-[Quick start](#quick-start) · [Benchmarks](benchmark.md) · [Documentation](docs/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+[Quick start](#quick-start) · [Benchmarks](benchmark.md) · [Documentation](docs/README.md) · [Troubleshooting](docs/GUIDE.md#troubleshooting)
 
 ## Why Citron-RDNA4?
 
@@ -17,23 +17,11 @@ A lightweight, native Vulkan inference engine for local AI agents and developer 
 - **Fast opt-in decoding:** validated DFlash2 + PF08 performance and deployment candidate; 535.75 tok/s on a matched 4096-token synthetic generation, ~318–322 tok/s on the tested long agent fixture.
 - **Simple deployment:** native CLI, local HTTP API, optional browser UI and llama-swap profiles.
 
-**0.1.0-beta.1 candidate — unpublished.** Reviewed source CI passed; controlled recovery, 32K/64K API validation and the enhanced 843-request 64K soak passed on the ordinary engine. Numerical reference investigation, final integration and publication gates remain open. See the [release status](docs/release/STATUS.md).
+**0.1.0-beta.1 candidate — unpublished.** Reviewed source CI passed; controlled recovery, 32K/64K API validation and the enhanced 843-request 64K soak passed on the ordinary engine. Numerical reference investigation, final integration and publication gates remain open. See the [release status](docs/STATE.md).
 
 ## Performance on RX 9070
 
-| Measured workload | Prefill tok/s | Decode tok/s |
-|---|---:|---:|
-| Ordinary beta, 21,808 input / 4,096 output, 32K | 3,761 | 167 |
-| Ordinary beta, near 64K context | 3,779 | 164 |
-| Ordinary matched control, 22,014 input / 512 output, 64K | 3,884.96 | 166.16 |
-| DFlash2 + PF08, same long workload, 64K | **3,900.78** | **318.16** |
-| DFlash2 + PF08, 22,014 input / 624 output, 64K | 3,881.09 | 321.83 |
-| Ordinary matched control, 326 synthetic input / 4,096 output, 64K | 1,404.32 | 168.17 |
-| DFlash2 + PF08, same synthetic sustained generation, 64K | 1,392.33 | **535.75** |
-| DFlash2 + PF08, 326 synthetic input / 512 output, 64K HTTP | 1,377.41 | 566.73 |
-| DFlash2 + PF08, 326 synthetic input / 256 output, 16K | 1,345.89 | 573.72 |
-
-**DFlash2 + PF08 validated performance and deployment candidate.** The synthetic sustained run exceeded the 440 tok/s objective at 99.17% acceptance; exact emitted IDs matched ordinary. The first two ordinary beta rows are historical medians; all new candidate rows are single measured trials after warmup, uncached, with matched references. The ordinary matched control uses experimental prefill, not ordinary deployment defaults. Short synthetic peaks and sustained synthetic rates do not predict general agent throughput. 16K/32K/64K allocation/inference smoke passed; full near-capacity, sampled equivalence, repeatability and extended lifecycle are deferred. See [candidate evidence](docs/rx9070/results/2026-12-14-dflash2-candidate.md), [benchmarks](benchmark.md), and [parameter reference](docs/rx9070/DFLASH2-PARAMETERS.md). The ordinary beta remains unpublished and unchanged.
+The ordinary beta and opt-in DFlash2/PF08 candidate have measured RX 9070 results. See [benchmarks](benchmark.md) for matched controls, actual token counts, acceptance, timing boundaries and limitations. Synthetic peaks are not general agent throughput. See [experimental disposition](docs/EXPERIMENTS.md) for support boundaries.
 
 ## Quick start
 
@@ -56,7 +44,7 @@ bin/citron --version
 
 ### 2. Configure model and GPU
 
-Download or reuse the [tested two-shard model](docs/rx9070/MODEL-SETUP.md) and verify its checksums. Set the first shard path and the Vulkan index of your discrete RX 9070.
+Download or reuse the [tested two-shard model](docs/GUIDE.md#tested-model-setup) and verify its checksums. Set the first shard path and the Vulkan index of your discrete RX 9070.
 
 ```sh
 read -r -p 'Absolute path to first GGUF shard: ' CITRON_MODEL
@@ -79,7 +67,7 @@ export CITRON_DRAFT
 ruby deployment/rx9070/serve-dflash2-candidate.rb
 ```
 
-Stop the ordinary server first. This launcher auto-detects the RX 9070 if CITRON_GPU is unset, applies the verified fixed width8/PF08 profile, and defaults to greedy reasoning-off requests. It retains `--experimental`; choose reasoning/sampling per request. [All parameters](docs/rx9070/DFLASH2-PARAMETERS.md).
+Stop the ordinary server first. This launcher auto-detects the RX 9070 if CITRON_GPU is unset, applies the verified fixed width8/PF08 profile, and defaults to greedy reasoning-off requests. It retains `--experimental`; choose reasoning/sampling per request. [All parameters](docs/EXPERIMENTS.md#recommended-dflash2--pf08-candidate-parameters).
 
 Connect your agent or OpenAI-compatible client to **http://127.0.0.1:8083/v1** using model **qwen4-35b-a3b-rdna4**.
 
@@ -108,13 +96,13 @@ One GPU engine and one active inference at a time. Context includes input and ou
 
 | Guide | What you will find |
 |---|---|
-| [Getting started](docs/GETTING-STARTED.md) | Prerequisites, CLI, API, UI, tests |
-| [Model setup](docs/rx9070/MODEL-SETUP.md) | Exact files, checksums, compatible PLE |
+| [Getting started](docs/GUIDE.md#getting-started) | Prerequisites, CLI, API, UI, tests |
+| [Model setup](docs/GUIDE.md#tested-model-setup) | Exact files, checksums, compatible PLE |
 | [Deployment](deployment/rx9070/README.md) | Context profiles, llama-swap, monitoring |
 | [Benchmarks](benchmark.md) | RX 9070 vs Strata vs original XTX |
-| [Experimental tuning](docs/rx9070/EXPERIMENTAL.md) | DFlash2, PF08, memory controls |
-| [Troubleshooting](docs/TROUBLESHOOTING.md) | Build, device, memory and API failures |
-| [Architecture](docs/rx9070/ARCHITECTURE.md) | Compute, memory and scheduling |
-| [Release status](docs/release/STATUS.md) | Validation, limitations and open gates |
+| [Experimental tuning](docs/EXPERIMENTS.md#experimental-tuning) | DFlash2, PF08, memory controls |
+| [Troubleshooting](docs/GUIDE.md#troubleshooting) | Build, device, memory and API failures |
+| [Architecture](docs/PROJECT.md#architecture) | Compute, memory and scheduling |
+| [Release status](docs/STATE.md) | Validation, limitations and open gates |
 
 MIT licensed. Original upstream copyright and attribution retained. Contributions welcome with reproducible, privacy-reviewed evidence; see [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [changelog](CHANGELOG.md).
