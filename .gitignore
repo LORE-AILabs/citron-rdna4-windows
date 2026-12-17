@@ -16,5 +16,9 @@
 *.key
 /dist/
 
+# Python bytecode caches (diagnostics/test tooling)
+__pycache__/
+*.pyc
+
 # Local generated test vectors and raw evidence (do not publish)
 /diagnostics/fixtures/

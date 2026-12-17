@@ -193,3 +193,73 @@ Set CITRON_MODEL, CITRON_GPU, CITRON_DRM_CARD, CITRON_PROMPT_16K, CITRON_PROMPT_
     bash diagnostics/beta-acceptance.sh
 
 The driver verifies the exact model hashes, builds/tests, runs sequential matrix and strict emitted-count/VRAM checks, then exercises API/cache/SSE and a minimum 30-minute/50-request soak on 64K. Evidence stays under build/beta-evidence (ignored); review memory trend and actual cancellation metrics. Remaining manual checks: reference logits and stable greedy fixtures, explicit budget rejection/recovery, llama-swap switching, clean install, CI, security and notice review. Never tag merely because this script exits zero.
+
+## Issue 10: same-process GPU recovery validation
+
+This opt-in Linux diagnostic complements R3; it does not change production graph
+code, default settings, public APIs or the guard. Run only on the dedicated
+RX 9070 after PR 17 is merged, with the reviewed diagnostic commit and native
+build from that same immutable source. Stop other GPU engines and verify that
+the selected Vulkan index and DRM card are the same physical device. Use the
+ordinary model pair already verified by the acceptance driver. Never allocate
+additional GPU memory merely to force a physical OOM.
+
+    python3 -B -m unittest discover -s test -p gpu_recovery_test.py
+    JOBS=8 rake release_check
+    python3 diagnostics/gpu_recovery.py --model "$CITRON_MODEL" \
+        --gpu "$CITRON_GPU" --drm-card "$CITRON_DRM_CARD" --confirm-exclusive-gpu
+
+Requires Python 3.9+, C compiler, Vulkan development headers/loader and
+vulkaninfo; no additional Python packages or model downloads. The driver
+builds the diagnostic-only interposer under ignored `build/gpu-recovery/`
+and preloads it only into its own loopback child. No root privileges, GPU reset,
+system-wide loader configuration or external memory stress process is used.
+The 32K/4096 ordinary graph uses cache sessions 1 and host cache budget 0 to
+avoid parked-session effects and explicitly disables prompt reuse. Guard and
+reserve remain 512 MiB; the only altered budget is a single intercepted query.
+
+The synthetic greedy baseline and alternate sampling configuration calibrate
+the native allocation order. Each failure changes the graph configuration
+to trigger a real rebuild; a one-shot arm intercepts one actual Vulkan call.
+The five groups are 10 local guard rejections (synthetic exhausted budget),
+10 device allocation failures (injected Vulkan -2), 5 host allocation
+failures (injected -1), 5 resident buffer binding failures (injected -2), and
+5 mapped buffer mapping failures (injected -5). A successful allocation
+must precede a bind/map failure. A stage that cannot be reached is a failed
+test, not a skip. Each failure must produce the expected HTTP 500 code/status,
+one fault marker, a balanced allocation/free trace, idle server with graph
+not ready, and matching failure metrics. Each immediate subsequent request
+must rebuild the graph in the same PID, produce identical greedy text,
+finish reason and completion count (not token-ID equivalence), and restore
+readiness and success counters. Shutdown must release all traced allocations.
+
+Evidence includes exact Git/model hashes, device/driver details, per-cycle
+classification, allocation heap/type/size/budget, board VRAM/GTT and
+process RSS plus deduplicated DRM fdinfo clients sampled every 100 ms.
+Inspect the selected physical device's fdinfo and phase-tagged high-water
+and boundary trends; trace accounting is label/size-based, not handle-based.
+Board usage includes other clients and sampling can miss transient peaks;
+neither a balanced trace nor a passing sample proves absence of driver leaks,
+VRAM migration or unintended GTT spill. Compare failed/recovered boundaries
+and idle state against calibration; investigate persistent growth or unexplained
+GTT. Keep raw logs and metadata private; publish only redacted aggregate
+evidence after review. The script exits nonzero for an unmet assertion,
+unclean source, missing budget telemetry, missing selected DRM client,
+failure to consume an arm, trace imbalance or sampled reserve violation.
+
+A pass demonstrates **controlled native fault paths and same-process recovery**,
+not real driver OOM, device loss, GPU reset or successful physical memory
+pressure testing. Run the existing `diagnostics/beta-acceptance.sh` R3 matrix
+on the exact same candidate/model pair after the recovery harness, without
+preload or synthetic fault settings. Preserve the 16K/32K/64K near-limit
+fixtures (three measured repeats) and 22K prompt/4096 emitted-token test.
+Review both evidence sets and document physically untested conditions; do
+not mark R3 or issue 10 fully closed solely on injected failure results.
+
+**Validated (2026-12-17, commit 404ac28, PR #18):** the harness passed 35/35
+controlled cycles with same-process recovery and the guard intact. Issue #10 is
+closed as narrowed - the failure/recovery component is validated; GTT
+staging-vs-migration attribution and the immutable-candidate near-capacity/
+4096-output rerun remain open, tracked in
+[#19](https://github.com/tmasabari/citron-rdna4/issues/19). R3 stays Partial and
+is not closed on injected-failure results alone.
