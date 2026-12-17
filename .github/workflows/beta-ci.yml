@@ -54,6 +54,10 @@ jobs:
           ruby -cw diagnostics/rx9070-matrix.rb
           ruby -cw bin/citron-bench
           ruby -cw diagnostics/check-ordinary-batch.rb
+          ruby -cw diagnostics/check-ordinary-continuation.rb
+          ruby -cw diagnostics/check-layer-routing.rb
+          ruby -cw diagnostics/check-qkv-reference.rb
+          ruby -cw diagnostics/check-reference-cpu.rb
           bash -n diagnostics/beta-guard-recovery.sh
           bash -n .githooks/pre-push
   native:
