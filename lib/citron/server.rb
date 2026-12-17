@@ -162,6 +162,7 @@ module Citron
                  body = read_request_body(req, res)
                  return if body.nil?
                  data = JSON.parse(body)
+                 body = nil
                  raise ArgumentError, 'expected a JSON object' unless data.is_a?(Hash)
                  data = RequestPolicy.normalize(data)
                  return error(res, 404, 'Unknown model', 'model_not_found') if data['model'] && !known_model?(data['model'])
@@ -177,6 +178,9 @@ module Citron
       error(res, 400, e.message, 'context_length_exceeded')
     rescue ArgumentError => e
       error(res, 400, e.message)
+    rescue WEBrick::HTTPStatus::Error => e
+      res.keep_alive = false
+      error(res, e.code, e.reason_phrase)
     rescue StandardError => e
       inference_error(res,e,"req-#{SecureRandom.hex(12)}")
     end
@@ -199,7 +203,7 @@ module Citron
       if too_large
         # WEBrick otherwise drains the unread body before sending the response.
         res.keep_alive = false
-        error(res, 413, 'Request body exceeds 128 MiB limit')
+        error(res, 413, "Request body exceeds #{limit} bytes", 'request_too_large')
         return nil
       end
       body

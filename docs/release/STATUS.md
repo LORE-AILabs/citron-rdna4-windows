@@ -8,6 +8,14 @@
 
 **BLOCKED — 0.1.0-beta.1 candidate; no publication.**
 
+## 2026-12-17 PR #11 review follow-up
+
+The ChatGPT quick review of PR #11 (`d7cfaf089086b06f7c7e0b7b65f83d5ec2b736b0`) was checked against WEBrick 1.9.2 and the server implementation. Findings CR01–CR06 were validated; probing the missing malformed-framing coverage also found that bad chunk framing and truncated bodies previously returned HTTP 500 through the generic inference rescue.
+
+PR branch changes: oversized streamed bodies return a limit-derived HTTP 413 with code `request_too_large`; malformed/truncated/slow body reads return client errors (400/408) and close the connection; the raw body reference is cleared after JSON parsing; real-socket tests cover both completion routes, exact-limit chunked bodies, malformed framing, eight connection slots recovering after disconnect, and slow-upload timeout recovery; `ext/citron/langfix.rb` enforces the pinned LangFix v4 SHA-256 `5c9126410c4134b38753d3323f0c6848a629fd6fe8ffd919613f4fcbe8b5045b` and docs record it; native CI LFS remains issue #9.
+
+Validated: `ruby -Itest test/server_test.rb` (21 runs, 201 assertions), `ruby -Itest test/hermes_http_test.rb` (5 runs, 28 assertions), `rake policy_test`, `JOBS=8 rake release_check`, `ruby diagnostics/check-public-tree.rb`, `git diff --check`, and LangFix extraction with the pinned checkpoint. Measured local 16K/32K/64K text fixtures produced completion/chat JSON bodies of 82,445/167,417/336,047 bytes and 92,897/177,869/346,499 bytes with 32 tool definitions, well below 128 MiB; the limit is therefore unchanged. The 8×128 MiB theoretical raw-body exposure (JSON/tokenization before the inference slot lock) and eight-slot slow/long-client health starvation remain documented beta limitations pending a separate aggregate-budget design. Physical RX 9070 smoke/soak on the final commit and clean-checkout/native CI remain required.
+
 Reviewed source: 81dd3bd73f3f4edd7136d38533dc762c710d8f3c; [portable and native CI passed](https://github.com/tmasabari/citron-rdna4/actions/runs/49289371172). The new release-closure tooling changes deployment and diagnostics only. Physical results below were reported by the maintainer on the same inference implementation; exact runtime source/model hashes were not captured in the later supplied excerpts. Do not represent them as a complete immutable-candidate run.
 
 | Gate | State |

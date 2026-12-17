@@ -109,28 +109,36 @@ class ServerTest < Minitest::Test
       port = server.listeners.first.addr[1]
       worker = Thread.new { server.start }
       begin
-        ["Content-Length: 33\r\n", "Transfer-Encoding: chunked\r\n"].each do |framing|
-          socket = TCPSocket.new('127.0.0.1', port)
-          begin
-            socket.write("POST /v1/completions HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n#{framing}\r\n")
-            socket.write("10\r\n#{'x' * 16}\r\n11\r\n#{'x' * 17}\r\n") if framing.start_with?('Transfer-Encoding')
-            response = begin
-              Timeout.timeout(2) { socket.read }
-            rescue Timeout::Error
-              'timed out waiting for rejection'
+        ['/v1/completions', '/v1/chat/completions'].each do |path|
+          ["Content-Length: 33\r\n", "Transfer-Encoding: chunked\r\n"].each do |framing|
+            socket = TCPSocket.new('127.0.0.1', port)
+            begin
+              socket.write("POST #{path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n#{framing}\r\n")
+              socket.write("10\r\n#{'x' * 16}\r\n11\r\n#{'x' * 17}\r\n") if framing.start_with?('Transfer-Encoding')
+              response = begin
+                Timeout.timeout(2) { socket.read }
+              rescue Timeout::Error
+                'timed out waiting for rejection'
+              end
+              assert_match(/\AHTTP\/1\.1 413\b/, response)
+              assert_match(/connection: close/i, response)
+              error = JSON.parse(response.split("\r\n\r\n", 2).last).fetch('error')
+              assert_equal 'request_too_large', error['code']
+              assert_includes error['message'], '32 bytes'
+              refute_includes error['message'], '128 MiB'
+            ensure
+              socket.close
             end
-            assert_match(/\AHTTP\/1\.1 413\b/, response)
-            assert_match(/connection: close/i, response)
-          ensure
-            socket.close
           end
         end
         Net::HTTP.start('127.0.0.1', port, nil) do |http|
           assert_equal '200', http.get('/health').code
           body = '{"model":"not-a-model"}'
-          assert_equal '404', http.post('/v1/completions', body.ljust(32), {'Content-Type'=>'application/json'}).code
+          padded = body.ljust(32)
+          assert_equal 32, padded.bytesize
+          assert_equal '404', http.post('/v1/completions', padded, {'Content-Type'=>'application/json'}).code
           chunked = Net::HTTP::Post.new('/v1/completions', 'Content-Type'=>'application/json', 'Transfer-Encoding'=>'chunked')
-          chunked.body_stream = StringIO.new(body)
+          chunked.body_stream = StringIO.new(padded)
           assert_equal '404', http.request(chunked).code
           utf8 = JSON.generate('model'=>'missing-é')
           assert_equal '404', http.post('/v1/completions', utf8, {'Content-Type'=>'application/json'}).code
@@ -141,6 +149,82 @@ class ServerTest < Minitest::Test
         server.shutdown
         worker.join
       end
+    end
+  end
+
+  def test_malformed_body_framing_returns_client_errors_and_recovers
+    server = @server.http('127.0.0.1', 0, nil)
+    port = server.listeners.first.addr[1]
+    worker = Thread.new { server.start }
+    begin
+      [["Transfer-Encoding: chunked\r\n", "ZZ\r\n"],
+       ["Content-Length: 10\r\n", "{}"]].each do |framing, body|
+        socket = TCPSocket.new('127.0.0.1', port)
+        begin
+          socket.write("POST /v1/completions HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nConnection: close\r\n#{framing}\r\n#{body}")
+          socket.close_write
+          response = Timeout.timeout(2) { socket.read }
+          assert_match(/\AHTTP\/1\.1 400\b/, response)
+        ensure
+          socket.close
+        end
+      end
+      Net::HTTP.start('127.0.0.1', port, nil, open_timeout: 2, read_timeout: 2) do |http|
+        assert_equal '200', http.get('/health').code
+      end
+    ensure
+      server.shutdown
+      worker.join
+    end
+  end
+
+  def test_concurrent_connection_slots_recover_after_disconnect
+    @server.define_singleton_method(:request_body_limit) { 32 }
+    server = @server.http('127.0.0.1', 0, nil)
+    assert_equal 8, server.config[:MaxClients]
+    port = server.listeners.first.addr[1]
+    worker = Thread.new { server.start }
+    sockets = []
+    begin
+      8.times do
+        socket = TCPSocket.new('127.0.0.1', port)
+        socket.write("POST /v1/completions HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n")
+        sockets << socket
+      end
+      Timeout.timeout(2) { sleep 0.01 until server.tokens.empty? }
+      sockets.pop.close
+      Timeout.timeout(2) { sleep 0.01 until !server.tokens.empty? }
+      Net::HTTP.start('127.0.0.1', port, nil, open_timeout: 2, read_timeout: 2) do |http|
+        assert_equal '200', http.get('/health').code
+      end
+    ensure
+      sockets.each { |socket| socket.close rescue nil }
+      server.shutdown
+      worker.join
+    end
+  end
+
+  def test_slow_upload_times_out_and_health_recovers
+    server = @server.http('127.0.0.1', 0, nil)
+    server.config[:RequestTimeout] = 1
+    port = server.listeners.first.addr[1]
+    worker = Thread.new { server.start }
+    begin
+      socket = TCPSocket.new('127.0.0.1', port)
+      begin
+        socket.write("POST /v1/completions HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: 10\r\n\r\n{}")
+        response = Timeout.timeout(3) { socket.read }
+        assert_match(/\AHTTP\/1\.1 408\b/, response)
+        assert_match(/connection: close/i, response)
+      ensure
+        socket.close
+      end
+      Net::HTTP.start('127.0.0.1', port, nil, open_timeout: 2, read_timeout: 2) do |http|
+        assert_equal '200', http.get('/health').code
+      end
+    ensure
+      server.shutdown
+      worker.join
     end
   end
 
