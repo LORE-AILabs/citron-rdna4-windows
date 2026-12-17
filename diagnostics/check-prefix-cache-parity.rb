@@ -187,7 +187,7 @@ module PrefixCacheParity
   def memory(device)
     rss = File.read('/proc/self/status')[/^VmRSS:\s+(\d+)/,1]
     H.verify(rss, 'RSS unavailable')
-    values = %w[vram_used vram_total gtt_used].to_h do |key|
+    values = %i[vram_used vram_total gtt_used].to_h do |key|
       [key,Integer(File.read(File.join(device,"mem_info_#{key}")))]
     end
     values.merge(rss_kib:Integer(rss))

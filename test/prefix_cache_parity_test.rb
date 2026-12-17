@@ -1,4 +1,5 @@
 require 'minitest/autorun'
+require 'tmpdir'
 require_relative '../diagnostics/check-prefix-cache-parity'
 
 class PrefixCacheParityTest < Minitest::Test
@@ -59,6 +60,26 @@ class PrefixCacheParityTest < Minitest::Test
     assert_equal result.merge(memory:sample),P.check_trace(result.merge(memory:sample),64,23,limit:4,restored:true)
     sample = sample.merge(vram_used:sample[:vram_used]+1)
     assert_raises(ArgumentError) { P.check_trace(result.merge(memory:sample),64,23,limit:4,restored:true) }
+  end
+
+  def test_real_memory_sampler_feeds_reserve_validation
+    Dir.mktmpdir do |device|
+      mib = 1024**2
+      File.write(File.join(device,'mem_info_vram_total'),1024*mib)
+      File.write(File.join(device,'mem_info_vram_used'),512*mib)
+      File.write(File.join(device,'mem_info_gtt_used'),64*mib)
+      sample = P.memory(device)
+      assert_equal 1024*mib,sample.fetch(:vram_total)
+      assert_equal 512*mib,sample.fetch(:vram_used)
+      assert_equal 64*mib,sample.fetch(:gtt_used)
+      assert_operator sample.fetch(:rss_kib),:>,0
+      assert_equal result.merge(memory:sample),P.check_trace(result.merge(memory:sample),64,23,limit:4,restored:true)
+      File.write(File.join(device,'mem_info_vram_used'),512*mib+1)
+      error = assert_raises(ArgumentError) do
+        P.check_trace(result.merge(memory:P.memory(device)),64,23,limit:4,restored:true)
+      end
+      assert_equal 'sampled VRAM headroom below reserve',error.message
+    end
   end
 
   def test_trace_capture_resets_after_error
