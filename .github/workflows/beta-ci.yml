@@ -17,6 +17,7 @@ jobs:
           fetch-depth: 0
       - run: sudo apt-get update && sudo apt-get install -y ruby ruby-minitest rake build-essential
       - run: rake policy_test
+      - run: python3 diagnostics/check-doc-links.py
       - run: ruby diagnostics/check-public-tree.rb
       - name: Audit real commit histories
         env:

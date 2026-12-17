@@ -1,6 +1,6 @@
 # Deploy Citron-RDNA4 on RX 9070
 
-Follow [getting started](../../docs/GETTING-STARTED.md) and [model setup](../../docs/rx9070/MODEL-SETUP.md) first. Export CITRON_MODEL and CITRON_GPU; use actual Vulkan enumeration. Ordinary profiles (context / physical batch):
+Follow [getting started](../../docs/GUIDE.md#getting-started) and [model setup](../../docs/GUIDE.md#tested-model-setup) first. Export CITRON_MODEL and CITRON_GPU; use actual Vulkan enumeration. Ordinary profiles (context / physical batch):
 
 | Profile | Command |
 |---|---|
@@ -20,7 +20,7 @@ ruby deployment/rx9070/serve-dflash2-candidate.rb --context 65536 --port 8083
 
 Use `--context 16384`, `32768` or `65536` (default). The candidate launcher validates the selected discrete RX 9070, isolates inherited experimental environment, fixes width8/confidence0.35/PF08 and retains 512 MiB guard/reserve. One session, 4096 MiB host cache, reasoning off and greedy defaults. Explicitly opt in; the ordinary launchers above remain unchanged. Validated fixed-width DFlash2 + PF08 candidate: 535.75 tok/s over 4096 emitted synthetic tokens (99.17% acceptance), 318.16 tok/s on a 22,014-input/512-output agent fixture, and exact greedy token-ID parity. Single measured trials after warmup; workload-specific, not production certification.
 
-[Parameter reference](../../docs/rx9070/DFLASH2-PARAMETERS.md) · [Physical evidence](../../docs/rx9070/results/2026-12-14-dflash2-candidate.md). The supplied ordinary llama-swap config is unchanged; use the candidate standalone until its proxy switching is validated.
+[Parameter reference](../../docs/EXPERIMENTS.md#recommended-dflash2--pf08-candidate-parameters) · [Physical evidence](../../docs/evidence/2026-12-14-dflash2-candidate.md). The supplied ordinary llama-swap config is unchanged; use the candidate standalone until its proxy switching is validated.
 
 ## llama-swap
 
@@ -44,6 +44,6 @@ curl -fsS http://127.0.0.1:8083/api/status
 curl -fsS http://127.0.0.1:8083/metrics
 ```
 
-Health is HTTP-only; graph_ready indicates allocation/binding, not a fit guarantee. No built-in authentication; bind loopback or protect via authenticated proxy. See [monitoring semantics](../../docs/rx9070/HTTP-MONITORING.md), [troubleshooting](../../docs/TROUBLESHOOTING.md). DFlash2 and 128K intentionally absent from ordinary proxy config; see [experimental guide](../../docs/rx9070/EXPERIMENTAL.md).
+Health is HTTP-only; graph_ready indicates allocation/binding, not a fit guarantee. No built-in authentication; bind loopback or protect via authenticated proxy. See [monitoring semantics](../../docs/GUIDE.md#http-monitoring-and-alias), [troubleshooting](../../docs/GUIDE.md#troubleshooting). DFlash2 and 128K intentionally absent from ordinary proxy config; see [experimental guide](../../docs/EXPERIMENTS.md#experimental-tuning).
 
-Ordinary launchers discard inherited experimental `CITRON_*` flags. The dedicated acceptance driver preserves only its documented inputs. See [release closure](../../docs/release/CLOSE-RELEASE.md) for live switching and source packaging.
+Ordinary launchers discard inherited experimental `CITRON_*` flags. The dedicated acceptance driver preserves only its documented inputs. See [release closure](../../docs/VALIDATION.md#final-release-closure) for live switching and source packaging.

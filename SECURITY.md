@@ -6,4 +6,4 @@ Completion request bodies are limited to 128 MiB and the HTTP server admits at m
 
 Report vulnerabilities privately to the maintainer via GitHub private vulnerability reporting if enabled; otherwise request a private reporting channel without publishing exploit details. No production or multi-tenant security guarantee.
 
-See [public-tree portability and privacy](docs/release/PORTABILITY.md). Before submitting diagnostics, redact machine-specific identifiers and review the tracked-tree guard; it is not a secret scanner or history cleanup.
+See [public-tree portability and privacy](docs/VALIDATION.md#public-repository-portability-and-privacy). Before submitting diagnostics, redact machine-specific identifiers and review the tracked-tree guard; it is not a secret scanner or history cleanup.

@@ -2,9 +2,11 @@
 
 ## 0.1.0-beta.1 — candidate, unpublished
 
-- Close [DFlash2 + PF08 validated performance and deployment candidate](docs/rx9070/results/2026-12-14-dflash2-candidate.md): guarded 64K default, 16K/32K/64K smoke, exact greedy IDs, 535.75 tok/s over 4096 synthetic tokens at 99.17% acceptance, 566.73 tok/s HTTP smoke. Explicit experimental opt-in retained; full certification deferred. No native or ordinary defaults changed.
+- Consolidate project context into canonical project, state, operator, validation and experimental guides; preserve historical evidence and enforce document-link integrity in portable CI. No inference or release-gate change.
 
-- Freeze [EX05 experimental reference](docs/rx9070/results/2026-12-14-ex05-baseline.md): adaptive hardening, seeded rejection-correction tests, strict history CI correction and 103/103 physical parity executions. Fixed DFlash2 + PF08 remains opt-in. No ordinary behavior or release-scope changes; direct sampled distribution and repeatability deferred.
+- Close [DFlash2 + PF08 validated performance and deployment candidate](docs/evidence/2026-12-14-dflash2-candidate.md): guarded 64K default, 16K/32K/64K smoke, exact greedy IDs, 535.75 tok/s over 4096 synthetic tokens at 99.17% acceptance, 566.73 tok/s HTTP smoke. Explicit experimental opt-in retained; full certification deferred. No native or ordinary defaults changed.
+
+- Freeze [EX05 experimental reference](docs/evidence/2026-12-14-ex05-baseline.md): adaptive hardening, seeded rejection-correction tests, strict history CI correction and 103/103 physical parity executions. Fixed DFlash2 + PF08 remains opt-in. No ordinary behavior or release-scope changes; direct sampled distribution and repeatability deferred.
 
 - Preserve Citron upstream MIT attribution; establish a sanitized independent source snapshot; establish independent RX 9070 release scope.
 - Candidate ordinary 16/32/64K with explicit guarded defaults; research modes require --experimental.
