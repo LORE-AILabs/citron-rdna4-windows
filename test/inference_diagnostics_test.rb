@@ -46,6 +46,7 @@ class InferenceDiagnosticsTest < Minitest::Test
     assert_equal 'memory guard rejected allocation during sparse resident',e.message
     details = D.details(e,'cmpl-901')
     assert_equal 'memory_guard_error',details[:code]
-    assert_equal(-1000000,details[:vulkan_status])
+    assert_equal(-1000000,details[:internal_status])
+    refute details.key?(:vulkan_status)
   end
 end

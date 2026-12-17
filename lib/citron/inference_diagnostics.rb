@@ -26,7 +26,7 @@ module Citron
       if error.is_a?(PrefillPolicy::LayoutError)
         result.merge!(message: error.message, code: 'prefill_layout_error')
       elsif error.is_a?(MemoryGuardError)
-        result.merge!(message: 'memory guard rejected allocation; inspect server log', code: 'memory_guard_error', vulkan_status: error.status)
+        result.merge!(message: 'memory guard rejected allocation; inspect server log', code: 'memory_guard_error', internal_status: error.status)
       elsif error.is_a?(VulkanError)
         result.merge!(message: 'Vulkan operation failed; inspect server log', code: 'vulkan_error', vulkan_status: error.status)
       end
