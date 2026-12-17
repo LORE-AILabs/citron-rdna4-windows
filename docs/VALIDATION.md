@@ -7,7 +7,7 @@ This is the normative acceptance contract. [State](STATE.md) records what has pa
 | Gate | Acceptance evidence |
 |---|---|
 | R0 identity | New independent non-fork repo, default main from a sanitized source snapshot, Issues enabled; original repo unchanged. |
-| R1 build | Clean clone recursive with Git LFS fetched for deps/qwen4-langfix; rake release_check passes (native, portable, Ruby suite, every production SPIR-V validated); clean-machine headless install. |
+| R1 build | Clean recursive clone with LFS smudging disabled and only the pinned LangFix v4 build checkpoint explicitly fetched and hash-verified; rake release_check passes (native, portable, Ruby suite, every production SPIR-V validated); clean-machine headless install. |
 | R2 correctness | Stable greedy expected-token fixtures, same-token reference/logit investigation of known 21/23 top-1 result and batch inconsistency; no unexplained critical divergence. Sampled outputs finite and valid, stop/UTF8/tool behavior. |
 | R3 physical fit | 16K/32K/64K near capacity (input plus output within cap) at approved batch, measured >=512 MiB reserve, no unintended spill, guard rejection and recovery. 3 repeats, 4096-output generation where room allows. |
 | R4 server | Cold/warm/session-isolated cache parity, JSON and SSE errors, monitoring routes before/during/after inference, alias, cancellation and rewind/edited prompts, llama-swap switch/restart. 30 min minimum soak + 50 requests; no OOM, stale state or sustained memory growth. |
@@ -15,6 +15,10 @@ This is the normative acceptance contract. [State](STATE.md) records what has pa
 | R6 publication | Maintainer verifies all prior gates on same immutable candidate SHA; create annotated v0.1.0-beta.1 tag; mark GitHub release prerelease. Do not tag if any gate failed or unknown. |
 
 A 128K ordinary smoke is historical evidence only. No XTX physical validation is required for the RX 9070-only beta. See [project scope](PROJECT.md) for performance policy.
+
+## Native CI dependency provisioning
+
+The native CI checkout disables LFS hydration (`lfs: false` and `GIT_LFS_SKIP_SMUDGE=1`) for the parent and recursive submodules. Git LFS is initialized locally in the LangFix submodule with smudging and hook installation disabled. The sole build-dependency exception to the no-automatic-model-download policy is the explicit, root-relative pull of `/langfix_v4.pt` in the pinned `deps/qwen4-langfix` submodule, with an empty exclude filter. The checkout leaves other LFS objects, including the older LangFix v3c checkpoint, unhydrated. CI verifies the v4 SHA-256 before running the unchanged `JOBS=4 rake release_check`; `ext/citron/langfix.rb` verifies it again before packing. A missing or incorrect checkpoint fails the job. Portable CI and source-only packaging do not need the checkpoint; no runtime GGUF weights are downloaded.
 
 ## Local execution
 

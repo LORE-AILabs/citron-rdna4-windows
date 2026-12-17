@@ -69,14 +69,25 @@ jobs:
     steps:
       - run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git git-lfs ruby ruby-dev ruby-minitest ruby-webrick rake build-essential cmake libvulkan-dev glslc spirv-tools unzip ca-certificates
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
         with:
           submodules: recursive
-          lfs: true
+          lfs: false
           persist-credentials: false
       - name: Register only the checked-out workspace and submodule paths
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE/deps/llama.cpp"
           git config --global --add safe.directory "$GITHUB_WORKSPACE/deps/qwen4-langfix"
+      # Build-only exception: fetch exactly the pinned LangFix v4 checkpoint.
+      - name: Provision and verify the pinned LangFix build checkpoint
+        run: |
+          set -eu
+          git -C deps/qwen4-langfix lfs install --local --skip-repo --skip-smudge
+          git -C deps/qwen4-langfix lfs pull --include='/langfix_v4.pt' --exclude=''
+          printf '%s  %s\n' \
+            '5c9126410c4134b38753d3323f0c6848a629fd6fe8ffd919613f4fcbe8b5045b' \
+            'deps/qwen4-langfix/langfix_v4.pt' | sha256sum --check
       - run: git submodule status --recursive && ruby -v && glslc --version
       - run: JOBS=4 rake release_check
