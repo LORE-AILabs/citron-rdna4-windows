@@ -8,6 +8,7 @@ Focused independent 0.1.0-beta.1 stabilization of Citron for RX 9070 (gfx1201), 
 - Single active inference and loopback OpenAI-compatible API. Supported candidate contexts/physical batches: 16K/32, 32K/4096, 64K/4096.
 - DFlash2/PF08, static 128K/256K, loop adapter, LangFix runtime, native 16K batch and active KV streaming are outside the ordinary contract. Other GPUs/models, Windows/WSL and multi-tenant operation are not certified.
 - No automatic model downloads, no silent quality or context fallback, no guard relaxation. Preserve upstream MIT attribution and dependency pins.
+- Use the [beta priority policy](VALIDATION.md#r2-correctness-and-priority): prioritize material correctness and functional acceptance, not universal numerical equivalence. Conditional research deferrals do not waive release gates.
 - No performance floor for this beta unless separately approved; investigate >3% regression on secondary workloads and >5% on primary, using matched inputs and measured outputs.
 
 ## Architecture

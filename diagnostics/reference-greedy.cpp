@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
     if (!end || *end || count < 1 || count > 256) return 1;
     std::ifstream file(argv[2], std::ios::binary | std::ios::ate);
     auto bytes = static_cast<std::streamoff>(file.tellg());
-    if (bytes <= 0 || bytes % sizeof(llama_token) || bytes / sizeof(llama_token) + count > context) return 1;
+    if (bytes <= 0 || bytes % sizeof(llama_token) || bytes / static_cast<std::streamoff>(sizeof(llama_token)) + count > context) return 1;
     std::vector<llama_token> ids(bytes / sizeof(llama_token));
     file.seekg(0);
     if (!file.read(reinterpret_cast<char *>(ids.data()), bytes)) return 1;
@@ -56,6 +56,7 @@ int main(int argc, char **argv) {
     cp.offload_kqv = cp.op_offload = false;
     auto *ctx = llama_init_from_model(model, cp);
     if (!ctx) return 1;
+    std::fprintf(stderr, "reference context: requested=%u actual=%u kv=Q8_0\n", cp.n_ctx, llama_n_ctx(ctx));
     auto *batch = llama_batch_ext_init(ctx);
     if (!batch) return 1;
     const auto *vocab = llama_model_get_vocab(model);

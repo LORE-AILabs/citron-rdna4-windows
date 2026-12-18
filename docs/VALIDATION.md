@@ -8,13 +8,32 @@ This is the normative acceptance contract. [State](STATE.md) records what has pa
 |---|---|
 | R0 identity | New independent non-fork repo, default main from a sanitized source snapshot, Issues enabled; original repo unchanged. |
 | R1 build | Clean recursive clone with LFS smudging disabled and only the pinned LangFix v4 build checkpoint explicitly fetched and hash-verified; rake release_check passes (native, portable, Ruby suite, every production SPIR-V validated); clean-machine headless install. |
-| R2 correctness | Stable greedy expected-token fixtures, same-token reference/logit investigation of known 21/23 top-1 result and batch inconsistency; no unexplained critical divergence. Sampled outputs finite and valid, stop/UTF8/tool behavior. |
+| R2 correctness | Pass the [functional correctness and risk disposition checks](#r2-correctness-and-priority) on the final ordinary candidate. No unexplained critical divergence. |
 | R3 physical fit | 16K/32K/64K near capacity (input plus output within cap) at approved batch, measured >=512 MiB reserve, no unintended spill, guard rejection and recovery. 3 repeats, 4096-output generation where room allows. |
 | R4 server | Cold/warm/session-isolated cache parity, JSON and SSE errors, monitoring routes before/during/after inference, alias, cancellation and rewind/edited prompts, llama-swap switch/restart. 30 min minimum soak + 50 requests; no OOM, stale state or sustained memory growth. |
 | R5 supply chain | Review pinned dependencies/notices, source-only tag, reproducible source checksum and commit pin, CI passed at candidate SHA, no weights/secrets, redacted evidence. |
 | R6 publication | Maintainer verifies all prior gates on same immutable candidate SHA; create annotated v0.1.0-beta.1 tag; mark GitHub release prerelease. Do not tag if any gate failed or unknown. |
 
 A 128K ordinary smoke is historical evidence only. No XTX physical validation is required for the RX 9070-only beta. See [project scope](PROJECT.md) for performance policy.
+
+## R2 correctness and priority
+
+Prioritize user impact over numerical equivalence. This policy applies to the ordinary beta only.
+
+| Priority | Meaning | Disposition |
+|---|---|---|
+| P0 | Critical safety, corruption, isolation or crash defect | Block; fix before release |
+| P1 | Material inference or required functionality failure | Block; fix or explicitly narrow supported scope |
+| P2 | Reproducible numerical difference without demonstrated material failure | Investigate enough to assess risk; conditional deferral with maintainer approval |
+| P3 | Optional universal parity, new engines or deeper numerical research | Post-beta |
+
+**Required R2 validation:**
+
+- On all three supported ordinary profiles (16K/32, 32K/4096, 64K/4096), verify stable greedy expected-token fixtures within the same configuration, finite/valid sampled outputs, expected UTF-8 text, JSON semantics, tool name/arguments and stop behavior. Use synthetic fixtures with predeclared expected results, including the implicated UTF-8/JSON cases where applicable.
+- Exercise actual multi-token prefill at width 32 and 4096 in the applicable profiles, not just configured batch labels. Cover ordinary CLI and server scheduling where relevant. Rerun the known [#6](https://github.com/tmasabari/citron-rdna4/issues/6) scalar/batch difference and [#8](https://github.com/tmasabari/citron-rdna4/issues/8) corrected CPU/GPU diagnostic (20/23 top-1 matches historically; positions 2, 14, 19 differ). Match tokens, effective model/PLE, context and KV precision; record each actual backend and dispatch width. Verify actual CPU-only scheduling and retain ranks/margins, existing intermediate traces and failing comparisons.
+- Reuse existing diagnostics; time-box additional research. Preserve exact parity for required deterministic fixtures, cache reuse and explicitly lossless paths. A changed valid token across different arithmetic paths is not itself a critical defect; neither small margins nor another engine's similar behavior proves correctness. [Strata's chunk-size observations](https://github.com/Niko1221/Strata/blob/main/docs/QWEN4_35B.md) are precedent, not Citron acceptance evidence.
+
+**Conditional disposition:** #6 and #8 are P2 pending focused validation. Only after functional checks pass, the CPU-isolation correction and regression are verified on the candidate, and the remaining numerical discrepancies have a documented, evidence-based severity assessment with explicit maintainer approval may they remain open as non-blocking residual risks. Record known failures as failures, not passes; do not relax existing tests, thresholds or guards. Any demonstrated material failure, unexplained critical divergence or missing mandatory evidence blocks R2. Defer broader investigation of non-critical arithmetic differences (P3); do not require universal CPU/GPU bit equivalence or cross-engine agreement.
 
 ## Native CI dependency provisioning
 
@@ -26,7 +45,7 @@ From clean clone, fetch the pinned LangFix LFS object (`git -C deps/qwen4-langfi
 
 Start each profile sequentially via deployment/rx9070/serve-ordinary.sh; run ruby diagnostics/rx9070-api-smoke.rb and ruby diagnostics/beta-api-smoke.rb. Test genuine disconnected SSE, prompt edits, context overrun, competing GPU allocation guard with safe controlled limits, sampled generation and repeated requests. Capture actual peak VRAM/GTT, process RSS and per-request counters. Stop server before switching. Run llama-swap config validation and actual switching, then re-run smoke. Record failure details rather than masking errors.
 
-Run security review of network surface, GGUF trust boundary, logs, HTTP request validation, and dependency licenses; fix critical findings before publishing. CI is not GPU evidence. Record exact commands, source hash, model hashes, driver, fixture hashes, outcomes and redacted logs in docs/STATE.md or linked evidence. If unresolved correctness remains, narrow supported mode with owner approval or keep release blocked.
+Run security review of network surface, GGUF trust boundary, logs, HTTP request validation, and dependency licenses; fix critical findings before publishing. CI is not GPU evidence. Record exact commands, source hash, model hashes, driver, fixture hashes, outcomes and redacted logs in docs/STATE.md or linked evidence. For unresolved correctness, apply the R2 disposition above; narrow supported mode with owner approval or keep release blocked if material risk remains.
 
 ## Physical validation and reproduction
 
@@ -157,13 +176,13 @@ and an empty aborted run (20261217T195607-874265) are retained for provenance
 but are not final evidence. Scope and limitations: exact PromptCache engine
 parity with synthetic token IDs on this candidate only; not HTTP/SSE, not
 sustained generation, not independent reference-logit certification, and not
-R2/R4 closure (issues #5, #6, and #8 remain open). Re-run the full matrix if
+R2/R4 closure (#5 and #7 are closed; #6 and #8 remain open). Re-run the full matrix if
 code, model, driver, profile, or guard configuration changes; smoke is
 screening only.
 
 ### 3. Required acceptance
 
-- Independent CPU reference/logit investigation and stable greedy token fixtures; batch differences and 21/23 top-1 comparison are unresolved.
+- Complete the R2 functional checks and recorded disposition for #6/#8 above; do not claim full numerical parity.
 - Near-limit actual inference at all three ordinary profiles, three repetitions, headroom at least configured 512 MiB, guard rejection/recovery, no silent fallback.
 - JSON/SSE, cache edit/rewind/isolation, stop, sampled generation, real disconnect and recovery, llama-swap switching; at least 30 minutes and 50 requests on long profile, memory trend review.
 - Final clean install and CI, security/license/source-only release checks.
@@ -176,14 +195,14 @@ Replay current-format soak evidence with `ruby diagnostics/soak-validation.rb SO
 
 ## Final release closure
 
-Keep raw evidence under ignored `build/` directories. Do not publish until all mandatory gates in [BETA.md](#mandatory-gates-before-publication) pass. No repeat full soak solely for documentation or shell-tool changes; retain exact evidence and prove the production inference source is unchanged. If it changes materially, repeat relevant physical gates.
+Keep raw evidence under ignored `build/` directories. Do not publish until all mandatory gates in [this document](#mandatory-gates-before-publication) pass. No repeat full soak solely for documentation or shell-tool changes; retain exact evidence and prove the production inference source is unchanged. If it changes materially, repeat relevant physical gates.
 
 ### Local checks
 
 1. Verify clean source and approved public Git identity. Fetch the pinned LangFix LFS object (`git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt`), then run `rake policy_test`, `JOBS=8 rake release_check`, public tree/history checks, and record the commit and submodule pins. A clean recursive checkout on a target machine is still required for R1.
 2. In a clean ordinary environment, run the 16K launcher on a dedicated port and both API smoke tests. Verify status context 16384 and draft disabled. Stop it before starting llama-swap.
 3. Export `CITRON_ROOT="$PWD"` plus the verified model and Vulkan GPU index; launch `llama-swap -listen 127.0.0.1:8090 -config deployment/rx9070/llama-swap.yaml`. In another terminal obtain its actual PID from `ss -lptn 'sport = :8090'`; run `ruby diagnostics/beta-swap-smoke.rb http://127.0.0.1:8090 PROXY_PID`. This tests 16K→32K→64K→16K, directly checks each backend status, requires the previous process gone, and compares the first and final 16K message. It assumes Linux /proc and direct child/descendant ownership; if the proxy uses a different launch topology, inspect the backend processes manually rather than weakening the gate. Keep other inference engines stopped. Stop the dedicated proxy after testing.
-4. R2: recover the original 23-token artifact if possible and compare identical token IDs with the CPU and GPU fixed-logit paths. Repeat the regenerated fixture and investigate positions 2 and 14; preserve low-margin evidence and localize the first diverging operation. The grouped GPU fixed-logits diagnostic is not production graph equivalence; use production teacher-forced candidate traces and diverse synthetic prompts, compare matched positions and precisions, validate greedy/sampled/stop/UTF8/tool behavior. No blanket near-tie waiver. See [REMEDIATION.md](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/release/REMEDIATION.md). If critical divergence remains, keep release blocked or explicitly revise scope with maintainer approval; do not claim full parity.
+4. R2: complete [functional correctness and priority](#r2-correctness-and-priority). Reuse the existing same-token, CPU-isolation, production verifier and batch diagnostics. Grouped GPU logits are not production equivalence. Keep numerical discrepancies visible and require explicit evidence-based disposition; no blanket near-tie waiver.
 5. R0: historical unreachable objects/workflow metadata require GitHub-side review; local guards cannot erase prior disclosure. Do not import legacy history. Review source, network boundary and dependency notices. Never distribute weights or binaries with this beta.
 
 ### Source package (not publication)
