@@ -30,8 +30,9 @@ Prioritize user impact over numerical equivalence. This policy applies to the or
 **Required R2 validation (focused):**
 
 - **Functional acceptance:** verify representative ordinary greedy expected output, valid sampled generation, expected UTF-8 text, JSON semantics, tool name/arguments and stop behavior with fixed synthetic fixtures and predeclared expected results. Include the implicated UTF-8/JSON functional cases where applicable. Run the full feature set on a representative supported profile; verify stable greedy/valid output and operation of all three supported ordinary profiles with existing R2/R3/R4 evidence. No new exhaustive feature-by-profile Cartesian matrix is required. A short final-candidate ordinary functional smoke (same-configuration greedy expected result and valid sampled output) remains mandatory; run any additional feature checks whose previous evidence is missing or invalidated.
-- **CPU reference isolation:** verify actual CPU-only scheduling, not only a CPU configuration flag, using the existing structured auditor. If valid audit evidence is reusable, do not repeat it. Otherwise use the bounded isolation-only diagnostic; it retains the audited/unaudited reference check and strict greedy reference evidence without running GPU numerical comparisons. Build the pinned reference executables if not already built for the relevant source:
+- **CPU reference isolation:** verify actual CPU-only scheduling, not only a CPU configuration flag, using the existing structured auditor. If valid audit evidence is reusable, do not repeat it. Otherwise use the bounded isolation-only diagnostic; it retains the audited/unaudited reference check and strict greedy reference evidence without running GPU numerical comparisons. Set CITRON_MODEL to the validated first shard (not the PLE/second shard); the matching second shard must be alongside it. Build the pinned reference executables if not already built for the relevant source:
 
+      : "${CITRON_MODEL:?Set the validated first GGUF shard ending in -00001-of-00002.gguf}"
       JOBS=8 rake reference
       python3 diagnostics/issue8/run.py --model "$CITRON_MODEL" --cpu-isolation-only
 

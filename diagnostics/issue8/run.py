@@ -17,6 +17,7 @@ FIXTURE="328338bc8cdcf1289572c30eb3f432b02e05f3c2ff104d2a511b62ee7ccf3c40"
 MODEL1="6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
 MODEL2="419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
 PIN="7258196bf3df9cd7d78e8a00111f5412cf8c55da"
+MODEL_SUFFIX="-00001-of-00002.gguf"
 CAP=32768
 POSITIONS=23
 VOCAB=248320
@@ -46,7 +47,7 @@ def parse_args(argv=None):
     p=argparse.ArgumentParser(description=__doc__, epilog=(
         "Use --cpu-isolation-only for the focused CPU regression. The optional full comparison "
         "still returns 2 for numeric mismatches. No mode by itself closes R2."))
-    p.add_argument("--model",type=Path,required=True)
+    p.add_argument("--model",type=Path,required=True,help=f"validated first GGUF shard (*{MODEL_SUFFIX})")
     p.add_argument("--gpu",type=int,help="required for the full GPU comparison")
     p.add_argument("--confirm-exclusive-gpu",action="store_true")
     p.add_argument("--cpu-isolation-only",action="store_true",
@@ -60,6 +61,8 @@ def parse_args(argv=None):
     elif args.gpu is None or not args.confirm_exclusive_gpu:
         p.error("full comparison requires --gpu and --confirm-exclusive-gpu")
     if args.gpu is not None and args.gpu<0: p.error("GPU must be nonnegative")
+    if not str(args.model).endswith(MODEL_SUFFIX):
+        p.error(f"--model must name the target first shard (*{MODEL_SUFFIX}); check CITRON_MODEL")
     return args
 
 def verify_unchanged(source,status,subs,artifact_hashes,diagnostic_hashes):
@@ -72,9 +75,7 @@ def main(argv=None):
     args=parse_args(argv)
     os.umask(0o077)
     model=args.model.absolute()
-    suffix="-00001-of-00002.gguf"
-    if not str(model).endswith(suffix): p.error("use target first shard")
-    shard2=Path(str(model)[:-len(suffix)]+"-00002-of-00002.gguf")
+    shard2=Path(str(model)[:-len(MODEL_SUFFIX)]+"-00002-of-00002.gguf")
     out=ROOT/"build"/"issue8"/datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     out.mkdir(parents=True,exist_ok=False)
     try:

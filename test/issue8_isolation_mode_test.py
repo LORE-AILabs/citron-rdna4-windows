@@ -24,7 +24,7 @@ spec.loader.exec_module(driver)
 
 class ArgsTest(unittest.TestCase):
     def test_cpu_only_does_not_require_gpu(self):
-        args = driver.parse_args(["--model", "fixture.gguf", "--cpu-isolation-only"])
+        args = driver.parse_args(["--model", "fixture-00001-of-00002.gguf", "--cpu-isolation-only"])
         self.assertTrue(args.cpu_isolation_only)
         self.assertIsNone(args.gpu)
         self.assertFalse(args.confirm_exclusive_gpu)
@@ -37,11 +37,29 @@ class ArgsTest(unittest.TestCase):
                         ["--cpu-isolation-only", "--confirm-exclusive-gpu"]):
             with self.subTest(options=options), contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as caught:
-                    driver.parse_args(["--model", "fixture.gguf", *options])
+                    driver.parse_args(["--model", "fixture-00001-of-00002.gguf", *options])
                 self.assertEqual(caught.exception.code, 2)
 
+    def test_invalid_model_is_a_usage_error_before_any_run(self):
+        for model in ("", ".", "fixture.gguf", "fixture-00002-of-00002.gguf"):
+            for mode in (["--cpu-isolation-only"],
+                         ["--gpu", "0", "--confirm-exclusive-gpu"]):
+                with self.subTest(model=model, mode=mode):
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err), \
+                         patch.object(driver, "command") as command, \
+                         patch.object(driver, "run") as run, \
+                         patch.object(driver.os, "umask") as umask:
+                        with self.assertRaises(SystemExit) as caught:
+                            driver.main(["--model", model, *mode])
+                    self.assertEqual(caught.exception.code, 2)
+                    self.assertIn("--model must name the target first shard", err.getvalue())
+                    command.assert_not_called()
+                    run.assert_not_called()
+                    umask.assert_not_called()
+
     def test_full_mode_keeps_explicit_gpu_confirmation(self):
-        args = driver.parse_args(["--model", "fixture.gguf", "--gpu", "0",
+        args = driver.parse_args(["--model", "fixture-00001-of-00002.gguf", "--gpu", "0",
                                   "--confirm-exclusive-gpu", "--layers"])
         self.assertFalse(args.cpu_isolation_only)
         self.assertTrue(args.layers)
