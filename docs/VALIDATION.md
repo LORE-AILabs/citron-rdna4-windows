@@ -410,6 +410,12 @@ direct comparisons without instrumentation, omit `--memory-attribution`.
 The ordinary launcher/default inference path is unchanged; diagnostic phase
 logging is enabled only for the collector's child.
 
+Fixture note: the checked-in `p22k.txt` ends with a complete passage and the
+model emits EOS at 196 tokens, so it cannot satisfy the 4096-output criterion.
+Use `p22k-long.txt` (the same passage plus a continuation instruction; 21,782
+tokens, sha256 `2ccb39a3bc04e363863925d4ad6b821de5bcf6653464339a501993168b389feb`)
+for the 22K/4096 gate.
+
 Each matrix row references private `build/iterate/<label>.r3/` evidence:
 
 - `samples.jsonl`: baseline, load, prefill, decode, cleanup and post-exit board

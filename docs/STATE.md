@@ -9,7 +9,7 @@
 | R0 identity | Partial: verify guard-clean final history and approved noreply identity, including the PR #13 identity-only repair. Prior unreachable objects/hosting metadata review remains open. |
 | R1 build | Reviewed-SHA portable/native CI passed historically; fresh candidate CI and clean-device install still required; native CI now provisions only the pinned LangFix v4 build checkpoint and verifies its hash; [#9](https://github.com/tmasabari/citron-rdna4/issues/9) is closed; final candidate CI remains required. |
 | R2 correctness | BLOCKED pending focused functional tests, final CPU-isolation regression and maintainer risk disposition. [#6](https://github.com/tmasabari/citron-rdna4/issues/6) and [#8](https://github.com/tmasabari/citron-rdna4/issues/8) are P2, conditionally deferrable, not proved harmless. See [R2 priority](VALIDATION.md#r2-correctness-and-priority). |
-| R3 physical fit | Partial: historical near-limit runs completed at 16/32/64K with reserve, and replacement 22K/4096-output passed in working tree; controlled same-process GPU failure/recovery validated at 404ac28 (PR #18, 35/35 cycles, all five fault stages, guard intact); GTT staging/migration attribution and immutable-candidate near-capacity/4096-output rerun remain open ([#19](https://github.com/tmasabari/citron-rdna4/issues/19)). |
+| R3 physical fit | Partial: immutable-candidate matrix, attribution, sustained 4096-token and API-smoke evidence collected on 8d9471b (2026-12-18), with min active headroom 1.47–1.82 GiB and zero decode shifts; maintainer review and the deferred R4 soak remain open ([#19](https://github.com/tmasabari/citron-rdna4/issues/19)). Controlled same-process GPU failure/recovery was validated earlier at 404ac28 (PR #18, 35/35 cycles, all five fault stages, guard intact). |
 | R4 server | Partial: API smoke passed all three ordinary profiles on dbc4978; historical 64K short-prompt soaks and dedicated llama-swap switch passed. Final exclusive 30-min/50-request soak, switching and full physical matrix remain required. Cache issues [#5](https://github.com/tmasabari/citron-rdna4/issues/5) and [#7](https://github.com/tmasabari/citron-rdna4/issues/7) are closed; reuse valid historical evidence only with unchanged relevant source/configuration. |
 | R5 supply chain | Partial: source-only package tooling and root notices, prior CI; exact candidate CI/checksum, security, hosting-side privacy and licensing review remain. |
 | R6 publication | BLOCKED until all gates close on the same candidate and maintainer explicitly approves. |
@@ -32,15 +32,43 @@
 
 - Issue #7: the portable dispatch-history counterexample is confirmed on ordinary schedules. Ordered lineage and cache-lifecycle regression tests (cold/live/parked reuse, edits, checkpoint lineage around 31/32/33 and 4095/4096/4097/8191/8192/8193, zero host budget, abandoned checkpoints) and an exact-token physical diagnostic are added; no production replay policy or kernel change. Portable validation re-run on 2026-12-18: 25 Ruby suites, 129 runs, 102122 assertions, exit 0, no failures/errors/skips; both GPU-policy C tests pass. Physical validation recorded on the RX 9070 at source fe7167a (clean committed tree, pinned submodules, pinned model hashes, Mesa 26.2.4 RADV GFX1201, 512 MiB guard, 4096 MiB host budget): smoke 11/11 comparisons, 0 mismatches (evidence build/issue7/20261217T201123-876937); full matrix 198/198 comparisons across the three supported profiles (16K/32, 32K/4096, 64K/4096; prose + structured fixtures; 23→64 extensions, edits around checkpoint 8192, live/parked restores, session-switch cases), 0 output mismatches, all three profiles closed (evidence build/issue7/20261217T201454-877431). An intermediate partial run (20261217T200138-874990: 61 comparisons, 0 mismatches, incomplete) and an empty aborted run (20261217T195607-874265) are retained for provenance but are not the final matrix. The only commits after fe7167a are documentation-only, so the verified code SHA remains fe7167a and production inference code, performance, and memory guards are unchanged. No output divergence was observed, so no code fix or performance trade-off was introduced. Scope: the diagnostic exercises the server's actual PromptCache engine with exact synthetic token IDs — not HTTP/SSE serialization, sustained generation, independent reference logits, or R2/R4 closure (#5 and #7 are closed; #6 and #8 remain open). EXP01–EXP07 are deferred in EXPERIMENTS.md; no experimental gate substitutes for ordinary acceptance.
 
-## R3 attribution validation
+## R3 attribution validation — evidence collected 2026-12-18
 
-Issue #19: the opt-in ordinary benchmark collector correlates native
-allocation/free events with phase-tagged board and selected-client DRM
-residency samples. The acceptance matrix requests the collector and fails
-on incomplete evidence; a successful collection is REVIEW_REQUIRED, not
-proof of absence of migration. Physical RX 9070 validation and review are
-pending. See [Issue #19 validation](VALIDATION.md#issue-19-ordinary-memory-attribution).
-No guard or production allocator change.
+Issue #19 on commit `8d9471be63f8ba61f39d7cf7e5fac9ca2d93862c` (clean tree,
+pinned model hashes, RX 9070 / card1, Mesa RADV GFX1201, 512 MiB guard): the
+opt-in collector ran for every matrix trial. All four profiles passed the
+mandatory counts/reserve/R3 checks; every run recorded `REVIEW_REQUIRED`
+(collection passed, not residency certification), zero same-allocation decode
+shifts, and minimum active-phase headroom of 1.47–1.82 GiB (limit 512 MiB).
+
+| Profile | Input | Output | Measured | Prefill tok/s | Decode tok/s | Peak VRAM | Min headroom |
+|---|---|---|---|---|---|---|---|
+| 16K/32 | 15,982 | 256 | 3/3 | 922.0 | 167.198 | 14.13 GiB | 1.79 GiB |
+| 32K/4096 | 32,472 | 256 | 3/3 | 3782.0 | 165.635 | 14.10 GiB | 1.82 GiB |
+| 64K/4096 | 65,197 | 256 | 3/3 | 3791.8 | 164.571 | 14.45 GiB | 1.47 GiB |
+| 32K/4096 sustained | 21,782 | 4096 | 3/3 | 3767.1 | 167.313 | 14.10 GiB | 1.82 GiB |
+
+Historical comparators (not current-candidate): 920/167.322, 3776.2/165.606,
+3779.0/164.348, and 3761.1/167.154. All deltas are within ~0.5%.
+
+The 22K gate: the checked-in `p22k.txt` (21,762 tokens) ends with a complete
+passage and the model emits EOS at 196 tokens, so it cannot satisfy the
+4096-output criterion. Used `p22k-long.txt` (21,782 tokens, sha256
+`2ccb39a3bc04e363863925d4ad6b821de5bcf6653464339a501993168b389feb`): the same
+passage plus a continuation instruction. 3/3 runs emitted 4096 tokens.
+
+API smoke: 3/3 contexts (16K/32, 32K/4096, 64K/4096) passed for both
+`rx9070-api-smoke.rb` and `beta-api-smoke.rb`, including monitoring.
+
+Evidence: `build/beta-r3/20261218T145247Z-186094/` (preserved; raw traces stay
+local and out of git). Partial/superseded runs retained for provenance:
+`build/beta-evidence/20261218T143926Z-172895` (aborted at long: `p22k.txt`
+196-token EOS) and `build/beta-evidence/20261218T144748Z-180708` (SIGTERM
+during near64); neither is final evidence.
+
+R4 30-minute/50-request soak: deferred to the final release candidate; this run
+is not R4 closure. R3 remains Partial pending maintainer review; #19 is not
+closed by this run. No guard or production allocator change.
 
 ## Evidence and work tracking
 
