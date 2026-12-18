@@ -2,7 +2,7 @@
 
 **Citron-RDNA4 — 35B models. 16 GB VRAM. Up to 574 tok/s.**
 
-[Home](README.md) · [Get the beta](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1) · [Benchmarks](benchmark.md) · [User guide](docs/GUIDE.md)
+[Home](../README.md) · [Get the beta](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1) · [Benchmarks](../benchmark.md) · [User guide](GUIDE.md)
 
 ## Getting started
 
@@ -22,13 +22,13 @@ No. The inference backend uses native Vulkan compute. You need a compatible Vulk
 
 ### How do I install it?
 
-Follow the [README quick start](README.md#quick-start) to build the tagged source, install dependencies and configure the GPU. The [beta release](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1) includes a verified source archive and checksums, not precompiled binaries or runtime model weights.
+Follow the [README quick start](../README.md#quick-start) to build the tagged source, install dependencies and configure the GPU. The [beta release](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1) includes a verified source archive and checksums, not precompiled binaries or runtime model weights.
 
 ## Models and memory
 
 ### Which models can I run?
 
-The tested configuration is **Qwen4-35B-A3B GSQ-RCO IQ3_XXS**, paired with the specific IQ4_NL per-layer embedding (PLE) shard listed in the [model guide](docs/GUIDE.md#tested-model-setup).
+The tested configuration is **Qwen4-35B-A3B GSQ-RCO IQ3_XXS**, paired with the specific IQ4_NL per-layer embedding (PLE) shard listed in the [model guide](GUIDE.md#tested-model-setup).
 
 The optional DFlash2 mode uses a separately verified Q8_0 drafter. Existing matching GGUF files can be reused. Other models, quantizations, PLE variants and draft formats are not automatically compatible.
 
@@ -36,9 +36,9 @@ The optional DFlash2 mode uses a separately verified Q8_0 drafter. Existing matc
 
 - [ISTA-DASLab GSQ-RCO GGUF](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) — target model.
 - [Unsloth Qwen4 GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) — tested compatible PLE shard.
-- [DFlash2 drafter setup](docs/GUIDE.md#optional-experimental-drafter) — optional speculative generation.
+- [DFlash2 drafter setup](GUIDE.md#optional-experimental-drafter) — optional speculative generation.
 
-Use the exact filenames, shard arrangement and SHA-256 hashes in the [model guide](docs/GUIDE.md#tested-model-setup). The engine does not automatically download these weights.
+Use the exact filenames, shard arrangement and SHA-256 hashes in the [model guide](GUIDE.md#tested-model-setup). The engine does not automatically download these weights.
 
 ### How does a 35B model fit on a 16 GB GPU?
 
@@ -61,19 +61,19 @@ Yes, on the measured experimental DFlash2 configuration. That is a peak syntheti
 | Hermes agent (23,751 output tokens, 128K configured) | **286.81 tok/s** |
 | Ordinary 64K near-capacity decode | 164.57 tok/s |
 
-These are separate workloads on one RX 9070. Prefill and decode measure different phases; neither includes every end-to-end latency component. See [benchmarks](benchmark.md) for exact token counts, settings and qualifications.
+These are separate workloads on one RX 9070. Prefill and decode measure different phases; neither includes every end-to-end latency component. See [benchmarks](../benchmark.md) for exact token counts, settings and qualifications.
 
 ### What is DFlash2, and how do I enable the faster mode?
 
 DFlash2 accelerates generation by proposing multiple tokens for target-model verification. The optimized fixed-width DFlash2 + PF08 candidate achieved **3.19×** the decode rate of its matched non-speculative control, with identical greedy output token IDs on the 4,096-output synthetic fixture. Acceptance and speed vary by workload; universal numerical or sampled equivalence has not been established.
 
-After verifying the target, PLE and drafter files, export their paths using the [model guide](docs/GUIDE.md#tested-model-setup), stop the ordinary server and run:
+After verifying the target, PLE and drafter files, export their paths using the [model guide](GUIDE.md#tested-model-setup), stop the ordinary server and run:
 
 ```sh
 ruby deployment/rx9070/serve-dflash2-candidate.rb
 ```
 
-This opt-in experimental launcher defaults to 64K and applies the measured profile. See [DFlash2 configuration](docs/EXPERIMENTS.md#recommended-dflash2--pf08-candidate-parameters).
+This opt-in experimental launcher defaults to 64K and applies the measured profile. See [DFlash2 configuration](EXPERIMENTS.md#recommended-dflash2--pf08-candidate-parameters).
 
 ### Why am I getting lower speeds than the headline benchmarks?
 
@@ -120,7 +120,7 @@ deployment/rx9070/serve-ordinary.sh 32768 4096
 | Model ID | `qwen4-35b-a3b-rdna4` |
 | Context size | Match the server allocation (32,768 in this example) |
 
-Optional [llama-swap integration](deployment/rx9070/README.md#llama-swap) and [local browser UI](docs/GUIDE.md#server-and-optional-ui) are available. Keep one active inference.
+Optional [llama-swap integration](../deployment/rx9070/README.md#llama-swap) and [local browser UI](GUIDE.md#server-and-optional-ui) are available. Keep one active inference.
 
 ## Stability, privacy and support
 
@@ -128,13 +128,13 @@ Optional [llama-swap integration](deployment/rx9070/README.md#llama-swap) and [l
 
 The ordinary profile is released for trusted local beta testing. The final 30-minute, 64K-configured soak completed **873 requests, zero failed**, with one intentional cancellation and no sampled VRAM/GTT growth. All three lifecycle shutdowns returned GPU memory to the idle baseline.
 
-That is meaningful stability evidence, not a production SLA. Speculative repeatability, extended-context certification and some numerical investigations remain open. See [release acceptance](https://github.com/tmasabari/citron-rdna4/issues/21) and [current state](docs/STATE.md).
+That is meaningful stability evidence, not a production SLA. Speculative repeatability, extended-context certification and some numerical investigations remain open. See [release acceptance](https://github.com/tmasabari/citron-rdna4/issues/21) and [current state](STATE.md).
 
 ### Does my data leave my computer? Can I expose the API publicly?
 
 Inference is local and the engine does not require a cloud inference service. Dependency and model setup may require downloads, and external agent tools may independently access network services.
 
-The HTTP API is unauthenticated. Keep it on loopback with trusted local clients; it is not a public, multi-tenant service. Do not expose it directly to the internet. See [security policy](SECURITY.md).
+The HTTP API is unauthenticated. Keep it on loopback with trusted local clients; it is not a public, multi-tenant service. Do not expose it directly to the internet. See [security policy](../SECURITY.md).
 
 ### What if the server fails to start, runs out of VRAM or reports a missing model?
 
@@ -144,12 +144,12 @@ The HTTP API is unauthenticated. Keep it on loopback with trusted local clients;
 - Inspect server logs and `/api/status`. A successful `/health` response alone does not prove GPU allocation succeeded; graph allocation is lazy.
 - Never disable memory guards to force a model to fit.
 
-See [troubleshooting](docs/GUIDE.md#troubleshooting).
+See [troubleshooting](GUIDE.md#troubleshooting).
 
 ### How can I contribute or report results?
 
 Try the [released source](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1), report reproducible results or open a [GitHub issue](https://github.com/tmasabari/citron-rdna4/issues). Include the GPU, driver, commit, model identity, context, actual token counts, profile and sanitized errors. Remove private prompts, credentials, local paths and machine identifiers.
 
-Citron-RDNA4 is MIT-licensed, building on the original Citron by Kazuho Oku. Model weights and dependencies retain their own licenses. See [contributing](CONTRIBUTING.md) and [license](LICENSE).
+Citron-RDNA4 is MIT-licensed, building on the original Citron by Kazuho Oku. Model weights and dependencies retain their own licenses. See [contributing](../CONTRIBUTING.md) and [license](../LICENSE).
 
-[Back to home](README.md) · [Full benchmarks](benchmark.md) · [Documentation](docs/README.md)
+[Back to home](../README.md) · [Full benchmarks](../benchmark.md) · [Documentation](README.md)
