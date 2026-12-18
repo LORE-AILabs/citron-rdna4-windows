@@ -114,3 +114,23 @@ The [frozen EX05 record](evidence/2026-12-14-ex05-baseline.md) documents 103/103
 | 128K DFlash2 / 256K | Static EX06 reduced scope hardware evidence accepted; independent reference and production certification remain blocked |
 
 Return to a clean shell with experimental variables unset and the ordinary launcher for beta tests. Do not set a fixed board capacity based on another machine. The actual GPU budget and workload matter. See [benchmark](../benchmark.md), [architecture](PROJECT.md#architecture), [physical validation](VALIDATION.md#physical-validation-and-reproduction).
+
+
+## Issue #7 deferred explorations
+
+The current cache validation is limited to reproducing cold/live/parked/edited
+dispatch and exact-token parity. No experimental optimization is promoted
+and no release gate is waived. The following are explicitly deferred:
+
+| ID | Exploration | Disposition |
+|---|---|---|
+| EXP01 | Universal batch-invariant GPU kernels | Issue #6, after a reproducible first divergent operation |
+| EXP02 | Shader-level numerical divergence research | Issue #6; not a cache-lifecycle fix |
+| EXP03 | Recurrent-state precision redesign | Deferred; no identified failing operation yet |
+| EXP04 | New checkpoint storage architecture | Deferred; retain existing checkpoint ownership and budget |
+| EXP05 | Speculative decoding algorithm redesign | Out of scope; DFlash2 remains experimental |
+| EXP06 | Cross-vendor GPU reproducibility | Out of scope for the RX 9070 candidate |
+| EXP07 | General cache performance research | Deferred; measure only matched affected paths if replay is required |
+
+A schedule-aware selective replay policy is conditional on physical evidence,
+not part of the current production contract. See [validation](VALIDATION.md#issue-7-prefix-cache-schedule-parity).

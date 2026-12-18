@@ -64,6 +64,103 @@ bash diagnostics/beta-acceptance.sh
 
 The driver checks model hashes, builds/tests, sequential matrix, exact output count and sampled VRAM reserve, API and soak. Output stays under ignored build directories. Early EOS is not a sustained generation pass.
 
+### Issue #7: Prefix-cache schedule parity
+
+The ordinary server binds graphs with `prompt_tokens: nil` (issue #5).
+That does not make incremental execution batch invariant: for example,
+64 prefetched tokens dispatch as `[32,32]` from cold state, whereas
+23 scalar tokens followed by a 41-token extension dispatch as
+`[1 × 23,32,1 × 9]`. This occurs with the ordinary default tails
+(reusable experimental tails are not required). The boundary excludes the
+scalar completion head. The portable cache tests now track ordered recurrent
+lineage separately from attention rows, including parked sessions, edits,
+checkpoint eviction, and zero host budget. They establish the scheduling
+difference, not a numerical defect in the GPU kernels.
+
+On the reviewed, clean, built candidate, stop other GPU engines and explicitly
+confirm the Vulkan index and DRM card refer to the same RX 9070:
+
+```sh
+# Set CITRON_MODEL, CITRON_GPU, CITRON_DRM_CARD as above.
+ruby diagnostics/check-prefix-cache-parity.rb --confirm-exclusive-gpu
+```
+
+The diagnostic runs the same ordinary `PromptCache` used by the HTTP server,
+with exact synthetic token IDs rather than lossy detokenized text. It uses
+all three supported profiles, standard checkpoint span 8192, two sessions,
+4096 MiB host budget and 512 MiB guard/reserve. For each profile and each of two synthetic fixtures (prose and structured UTF-8) it compares
+33 cold versus live/parked/edited paths (198 comparisons total), with prefixes around
+31/32/33, 511/512/513, 4095/4096/4097 and 8191/8192/8193, including
+23→64 and an actual generated-primer case. Cold means forced no-reuse
+and verified zero cached tokens, on a resident graph initially opened
+fresh for that profile. Exact emitted token IDs and length/EOG termination
+must match; an empty completion, missed restoration, incomplete trace,
+wrong cache count, or sampled headroom below reserve invalidates the run.
+Parity is exact emitted token IDs plus length/EOG termination. Candidate-head
+byte hashes are separately compared as numerical evidence: equal tokens do not
+imply equal logits, and hash differences are recorded but do not by themselves
+fail a run. Any parity mismatch is recorded and returns nonzero; no parity
+threshold is relaxed.
+
+For rapid screening, use the explicit smoke mode on the same clean candidate:
+
+```sh
+ruby diagnostics/check-prefix-cache-parity.rb --confirm-exclusive-gpu --smoke
+```
+
+Smoke runs one 32K/4096 ordinary profile and the structured UTF-8 fixture:
+11 exact-token comparisons across the 23→64 counterexample, 4095 and 4097
+physical batch boundaries, edits before and after checkpoint 8192, live and
+parked restore paths, and a generated-primer extension. It retains the
+512 MiB sampled reserve, exact termination and trace checks, and records
+the mode and planned/completed counts in the evidence. A smoke pass is
+only a screening result, not full Issue #7 or release-gate acceptance.
+Use the default full matrix before final closure.
+
+Evidence under ignored `build/issue7/` includes source/submodule and model
+hashes, selected Vulkan driver/device, exact cache counts, ordered dispatch
+and rewind/transfer events, emitted IDs, diagnostic request elapsed time (not a throughput benchmark), and boundary
+VRAM/GTT/RSS samples. The samples are not continuous peak measurements or
+an allocation ledger. Inspect them with the ordinary physical memory/soak
+checks; do not publish raw paths or logs. This directly tests the server
+cache engine, not HTTP serialization/SSE, DFlash2, independent reference
+logits, sustained generation, or R2/R4 closure. Experimental DFlash2 has
+portable control-flow coverage only.
+
+If cache-induced output divergence is reproduced, isolate the first
+incompatible dispatch and restore only a checkpoint whose complete
+dispatch lineage equals the corresponding cold prefix; otherwise replay
+from zero. Alignment alone is insufficient (multiple dispatch widths and
+non-aligned checkpoints). Validate the resulting candidate against this
+matrix without relaxing acceptance; measure matched prefill/cache/decode
+throughput and memory before enabling any production replay policy.
+Until physical evidence exists, keep production reuse and its memory
+guards unchanged.
+
+### Verified results (2026-12-17, source fe7167a)
+
+Smoke run 20261217T201123-876937: 11/11 comparisons, 0 mismatches, one
+profile closed. Full run 20261217T201454-877431: 198/198 comparisons across
+the three profiles (16384/32, 32768/4096, 65536/4096) and both fixtures
+(prose, structured), 0 mismatches, three profile closures; both runs exited 0
+with status lines whose planned and completed counts match. Environment: clean
+committed source at fe7167a, pinned submodule checkouts, model SHA-256
+6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033 and
+419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4, Mesa 26.2.4
+RADV GFX1201 (Vulkan 1.4.354), 512 MiB guard sampled intact, 4096 MiB host
+budget, two sessions. No parity mismatch was observed, so no production fix,
+replay policy, or performance trade-off was introduced; production inference
+code, performance, and memory guards are unchanged. The documentation-only
+commits after fe7167a do not alter the verified code SHA. An intermediate
+partial run (20261217T200138-874990: 61 comparisons, 0 mismatches, incomplete)
+and an empty aborted run (20261217T195607-874265) are retained for provenance
+but are not final evidence. Scope and limitations: exact PromptCache engine
+parity with synthetic token IDs on this candidate only; not HTTP/SSE, not
+sustained generation, not independent reference-logit certification, and not
+R2/R4 closure (issues #5, #6, and #8 remain open). Re-run the full matrix if
+code, model, driver, profile, or guard configuration changes; smoke is
+screening only.
+
 ### 3. Required acceptance
 
 - Independent CPU reference/logit investigation and stable greedy token fixtures; batch differences and 21/23 top-1 comparison are unresolved.
