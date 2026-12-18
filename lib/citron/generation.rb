@@ -82,6 +82,7 @@ module Citron
     end
 
     def ordinary(model, vocab, ids, limit, start, sampling, capacity, batch, seed, langfix:, gpu_index:, looped:)
+      r3_phases = ENV['CITRON_R3_PHASES'] == '1'
       layers = model.metadata.fetch('qwen4exp.block_count') - model.metadata.fetch('qwen4exp.nextn_predict_layers')
       embedding = Qwen4Embedding.new(model)
       graphs = Qwen4CompletionGraph.groups(model,0...layers,capacity,batch,looped:looped,prompt_tokens:ids.size-1,prompt_cache_layer:layers-1)
@@ -103,6 +104,7 @@ module Citron
         pos = generated = 0
         full_times = Hash.new(0.0) if ENV['CITRON_PROFILE_PROMPT'] == 'full'
         widths = [[batch,1]] + graphs.first.tail_modes
+        warn 'citron r3 phase: prefill' if r3_phases
         prompt_start = clock
         prefill_seconds = prompt_eval_seconds = nil
         widths.each do |width, mode|
@@ -139,7 +141,10 @@ module Citron
             history = graphs.last.write_penalty_history(active.last.last, history, [id])
           end
           Compute.check(Compute.run_chain(chain, pos < ids.size ? active.size-1 : active.size, 0))
-          prompt_eval_seconds = clock-prompt_start if pos == ids.size
+          if pos == ids.size
+            prompt_eval_seconds = clock-prompt_start
+            warn 'citron r3 phase: decode' if r3_phases
+          end
           if pos < ids.size
             id = ids[pos]
             next
@@ -183,6 +188,7 @@ module Citron
         warn 'prompt eval %d tokens in %.3f s (%.1f tokens/s)' % [ids.size,prompt_eval_seconds,ids.size/prompt_eval_seconds]
         warn 'first token %.3f s from ready' % (first-ready) if first
         warn 'decode %.3f emitted tokens/s after first token' % ((generated-1)/(last-first)) if generated > 1
+        warn 'citron r3 phase: cleanup' if r3_phases
       end
     ensure
       embedding&.close

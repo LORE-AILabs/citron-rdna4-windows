@@ -53,7 +53,7 @@ matrix() {
   local context=$1 batch=$2 limit=$3 prompt=$4 label=$5
   ruby diagnostics/rx9070-matrix.rb --modes ordinary --contexts "$context" --batches "$batch" \
     --gpu "$CITRON_GPU" --drm-card "$CITRON_DRM_CARD" --model "$CITRON_MODEL" --prompt "$prompt" \
-    --limit "$limit" --warmups 1 --repeats 3 --seed 42 --temperature 0 --output "$out/$label" \
+    --limit "$limit" --warmups 1 --repeats 3 --seed 42 --temperature 0 --memory-attribution --output "$out/$label" \
     2>&1 | tee "$out/$label.log"
   ruby -rjson -e '
     dir,context,limit,kind,total,reserve=ARGV
@@ -69,8 +69,11 @@ matrix() {
       abort "incomplete generation" unless r["valid"] && r["emitted_tokens"]==limit
       peak=r.dig("memory","peak_bytes","vram")
       abort "missing memory headroom" unless peak.is_a?(Integer) && total-peak>=reserve*1024*1024
+      r3=r.fetch("r3")
+      abort "missing R3 evidence" unless r3["status"]=="REVIEW_REQUIRED" &&
+        r3["min_headroom_bytes"].is_a?(Integer) && r3["min_headroom_bytes"]>=reserve*1024*1024
     end
-    puts "Matrix gate passed: #{kind}, #{n} input, #{limit} output"
+    puts "Matrix counts/reserve passed: #{kind}, #{n} input, #{limit} output; R3 attribution review required"
   ' "$out/$label" "$context" "$limit" "$label" "$(cat "$CITRON_DRM_CARD/device/mem_info_vram_total")" "$reserve"
 }
 matrix 16384 32 256 "$CITRON_PROMPT_16K" near16

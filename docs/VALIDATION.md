@@ -379,3 +379,77 @@ staging-vs-migration attribution and the immutable-candidate near-capacity/
 4096-output rerun remain open, tracked in
 [#19](https://github.com/tmasabari/citron-rdna4/issues/19). R3 stays Partial and
 is not closed on injected-failure results alone.
+
+## Issue #19: ordinary memory attribution
+
+The existing 35/35 controlled recovery result covers failure/recovery, not
+resident-memory migration. Do not repeat fault injection unless relevant
+code, dependencies or configuration change. Never force physical OOM.
+
+Run the opt-in collector with Python 3.9+ (standard library only). On a clean,
+built immutable candidate, verify the Vulkan index and DRM card refer to the
+same dedicated RX 9070, stop other GPU engines, and set the model and synthetic
+fixtures as described above. The normal memory trace and the recovery
+diagnostic's DRM fdinfo sampler/ledger are reused; no preload or extra GPU
+allocations are added. First screen with one near-capacity 64K run:
+
+    (
+      source deployment/rx9070/ordinary-env.sh
+      citron_ordinary_environment CITRON_MODEL CITRON_GPU CITRON_DRM_CARD CITRON_PROMPT_64K
+      ruby diagnostics/rx9070-matrix.rb --modes ordinary --contexts 65536 --batches 4096 \
+        --model "$CITRON_MODEL" --gpu "$CITRON_GPU" --drm-card "$CITRON_DRM_CARD" \
+        --prompt "$CITRON_PROMPT_64K" --limit 256 --seed 42 --temperature 0 \
+        --warmups 0 --repeats 1 --hash-models --memory-attribution
+    )
+
+This is screening only. If attribution is reliable, run
+`bash diagnostics/beta-acceptance.sh` with all four fixtures. It now requests
+attribution on every matrix trial (one warmup and three measured runs per
+profile, including 20K–24K/4096), then performs existing API/soak checks. For
+direct comparisons without instrumentation, omit `--memory-attribution`.
+The ordinary launcher/default inference path is unchanged; diagnostic phase
+logging is enabled only for the collector's child.
+
+Each matrix row references private `build/iterate/<label>.r3/` evidence:
+
+- `samples.jsonl`: baseline, load, prefill, decode, cleanup and post-exit board
+  usage, process RSS and deduplicated selected-device DRM clients (100 ms
+  sampled; transition samples marked).
+- `events.jsonl` and `allocations.jsonl`: phase/trace receipt timestamps,
+  native allocation outcomes and frees, heap/type, live local/host bytes.
+- `correlation.jsonl`: samples aligned to the latest observed trace event,
+  normalized resident VRAM/GTT and live traced allocation totals.
+- `summary.json`: active-phase headroom (the acceptance reserve), separately
+  reported post-exit headroom, phase ranges, post-exit deltas and simultaneous
+  resident VRAM drop/GTT rise hints during stable decode allocation lifetimes.
+  Hints are not proofs of migration.
+
+Missing selected-client resident counters during active phases, failed
+allocations, unexpected heap placement, unbalanced/ambiguous traces, missing
+phases, sampler failure or sampled headroom below 512 MiB invalidate the
+run. The collector reports `REVIEW_REQUIRED` on successful collection, never
+automatic absence of spill. Compare phase-correlated resident counts with
+explicit host staging/transfer lifetimes; account for other clients, driver
+buffers, asynchronous trace receipt, shared buffers across distinct clients and sampling
+gaps. Board peaks and
+Vulkan allocation flags alone cannot establish physical residency. Inspect
+any unexplained GTT growth or resident-memory shift; if still ambiguous, use
+a focused driver buffer-residency/migration diagnostic before closing #19.
+No arbitrary GTT-zero threshold or automatic tolerance is introduced.
+
+Require all matrix output counts, three measured repetitions, sampled
+reserve, stable memory boundaries without unintended spill, and matched
+performance review. Investigate regressions using uninstrumented matched
+runs if necessary. Review post-exit and subsequent idle baselines plus the
+mandatory R4 soak for persistent growth. Reuse valid recovery evidence only
+if relevant production source/configuration is unchanged. Pin source, model,
+driver, submodules and fixture hashes; publish only sanitized aggregates,
+not raw traces, paths, device identifiers or prompts.
+
+Portable regression tests (no GPU):
+
+    python3 -B -m unittest discover -s test -p r3_memory_test.py
+    python3 -B -m unittest discover -s test -p gpu_recovery_test.py
+
+The R3 collector collects evidence; physical acceptance and maintainer
+review remain required.

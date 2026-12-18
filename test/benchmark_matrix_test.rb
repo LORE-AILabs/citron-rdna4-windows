@@ -42,6 +42,19 @@ class BenchmarkMatrixTest < Minitest::Test
     refute cases.any? { |c| c['args'].include?('--experimental') }
   end
 
+  def test_memory_attribution_plan
+    args = ['--modes','ordinary','--contexts','65536','--batches','4096','--drm-card','/sys/class/drm/cardN']
+    out,err,status=plan(*args,'--memory-attribution')
+    assert status.success?,err
+    assert_includes JSON.parse(out).first['args'],'--memory-attribution'
+    out,err,status=plan(*args)
+    assert status.success?,err
+    refute_includes JSON.parse(out).first['args'],'--memory-attribution'
+    _,err,status=plan('--memory-attribution','--experimental')
+    refute status.success?
+    assert_match(/requires ordinary/,err)
+  end
+
   def test_invalid_batch_rejected
     _,err,status = plan('--experimental','--batches','33')
     refute status.success?

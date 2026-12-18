@@ -32,6 +32,16 @@
 
 - Issue #7: the portable dispatch-history counterexample is confirmed on ordinary schedules. Ordered lineage and cache-lifecycle regression tests (cold/live/parked reuse, edits, checkpoint lineage around 31/32/33 and 4095/4096/4097/8191/8192/8193, zero host budget, abandoned checkpoints) and an exact-token physical diagnostic are added; no production replay policy or kernel change. Portable validation re-run on 2026-12-18: 25 Ruby suites, 129 runs, 102122 assertions, exit 0, no failures/errors/skips; both GPU-policy C tests pass. Physical validation recorded on the RX 9070 at source fe7167a (clean committed tree, pinned submodules, pinned model hashes, Mesa 26.2.4 RADV GFX1201, 512 MiB guard, 4096 MiB host budget): smoke 11/11 comparisons, 0 mismatches (evidence build/issue7/20261217T201123-876937); full matrix 198/198 comparisons across the three supported profiles (16K/32, 32K/4096, 64K/4096; prose + structured fixtures; 23→64 extensions, edits around checkpoint 8192, live/parked restores, session-switch cases), 0 output mismatches, all three profiles closed (evidence build/issue7/20261217T201454-877431). An intermediate partial run (20261217T200138-874990: 61 comparisons, 0 mismatches, incomplete) and an empty aborted run (20261217T195607-874265) are retained for provenance but are not the final matrix. The only commits after fe7167a are documentation-only, so the verified code SHA remains fe7167a and production inference code, performance, and memory guards are unchanged. No output divergence was observed, so no code fix or performance trade-off was introduced. Scope: the diagnostic exercises the server's actual PromptCache engine with exact synthetic token IDs — not HTTP/SSE serialization, sustained generation, independent reference logits, or R2/R4 closure (#5 and #7 are closed; #6 and #8 remain open). EXP01–EXP07 are deferred in EXPERIMENTS.md; no experimental gate substitutes for ordinary acceptance.
 
+## R3 attribution validation
+
+Issue #19: the opt-in ordinary benchmark collector correlates native
+allocation/free events with phase-tagged board and selected-client DRM
+residency samples. The acceptance matrix requests the collector and fails
+on incomplete evidence; a successful collection is REVIEW_REQUIRED, not
+proof of absence of migration. Physical RX 9070 validation and review are
+pending. See [Issue #19 validation](VALIDATION.md#issue-19-ordinary-memory-attribution).
+No guard or production allocator change.
+
 ## Evidence and work tracking
 
 - [Full release ledger at the final PR #13 source tree](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/release/STATUS.md): exact fixtures, hashes, timings, source distinctions, unsuccessful runs, and limitations. Preserve the record; do not copy its chronological narrative into this file.

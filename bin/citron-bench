@@ -116,6 +116,7 @@ parser = OptionParser.new do |o|
   o.on('--gpu INDEX', Integer, 'Explicit Vulkan GPU for ordinary/dflash') { |v| options[:gpu] = v }
   o.on('--vram', 'Sample the selected AMD board-wide VRAM and GTT counters') { options[:vram] = true }
   o.on('--drm-card PATH', 'DRM card directory for --vram, select the matching /sys/class/drm/cardN') { |v| options[:drm_card] = v }
+  o.on('--memory-attribution', 'Collect ordinary R3 memory evidence (requires --vram, --drm-card and --label)') { options[:memory_attribution] = true }
   o.on('--expect FILE', 'Require generated output to match FILE byte for byte (requires --label)') { |v| options[:expect] = File.expand_path(v) }
   o.on('-h', '--help') { puts o; exit }
 end
@@ -134,6 +135,10 @@ abort parser.to_s unless %w[ordinary llama dflash llama-dflash strata-target str
 abort 'Specify --model FILE or set CITRON_MODEL' unless options[:model] && !options[:model].empty?
 abort '--gpu requires ordinary or dflash and a nonnegative index' if options[:gpu] && (options[:gpu].negative? || !%w[ordinary dflash].include?(mode))
 abort '--drm-card requires --vram' if options[:drm_card] && !options[:vram]
+if options[:memory_attribution]
+  abort '--memory-attribution requires ordinary non-experimental --vram, --drm-card, --gpu and --label' unless
+    mode == 'ordinary' && !options[:experimental] && options[:vram] && options[:drm_card] && options[:gpu] && options[:label]
+end
 abort '--fetch requires routes' if options[:fetch] && mode != 'routes'
 abort '--fetch-threads requires --fetch' if options[:fetch_threads] && !options[:fetch]
 name = options[:prompt]
@@ -291,6 +296,11 @@ args = case mode
          cmd.concat(['-b',options[:batch].to_s,'-ub',options[:batch].to_s]) if options[:batch]
          cmd
        end
+if options[:memory_attribution]
+  evidence = File.join(root,'build/iterate',options[:label]+'.r3')
+  args = ['python3','-B','diagnostics/r3_memory.py','--drm-card',File.expand_path(options[:drm_card]),
+          '--output',evidence,'--',*args]
+end
 if options[:dry_run]
   puts JSON.pretty_generate(command:args,env:env,context:context_size,experimental:!!options[:experimental])
   exit
@@ -360,6 +370,7 @@ end
 dir = File.join(root,'build/iterate')
 FileUtils.mkdir_p(dir)
 base = File.join(dir,options[:label])
+abort 'Attribution evidence directory already exists; choose a new label' if options[:memory_attribution] && File.exist?(evidence)
 if options[:expect] && [base+'.txt',base+'.log'].any? { |f| File.exist?(f) && File.identical?(f,options[:expect]) }
   abort 'Choose a different label to preserve the expected output file'
 end
@@ -378,6 +389,9 @@ end
 if options[:expect]
   abort "Output differs from #{options[:expect]}" unless FileUtils.compare_file(base+'.txt',options[:expect])
   puts "Output matches #{options[:expect]}"
+end
+if options[:memory_attribution]
+  puts "citron r3 memory: #{JSON.generate(JSON.parse(File.read(File.join(evidence,'summary.json'))))}"
 end
 log = %w[verify routes].include?(mode) ? base+'.txt' : base+'.log'
 File.foreach(log) { |line| puts line if line.start_with?('citron memory plan', 'generated ', 'adaptive window:', 'strata prefill timing:', 'prefill GPU ', 'draft GPU ', 'llama.cpp timings','segment ','fetch ') || line.include?('eval time =') || line.match?(/^(first token|decode |speculation +[0-9]|dflash2 +[0-9]|prompt eval \d+ tokens|prompt \d+, first token|\d+ rounds,|[\d.]+ ms\/round|prefill +\d+ tokens|\d+ accepted-prefix cases|ordinary scalar step)/) }

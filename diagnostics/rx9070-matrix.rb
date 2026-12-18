@@ -23,6 +23,7 @@ parser = OptionParser.new do |o|
   o.on('--experimental') { opts[:experimental] = true }
   o.on('--dry-run') { opts[:dry_run] = true }
   o.on('--hash-models') { opts[:hash_models] = true }
+  o.on('--memory-attribution') { opts[:memory_attribution] = true }
   o.on('--profile MODE',%w[full]) { |v| opts[:profile] = v }
 end
 begin
@@ -32,6 +33,9 @@ begin
   raise ArgumentError, 'invalid temperature' unless opts[:temperature].finite? && opts[:temperature]>=0
   raise ArgumentError, 'invalid modes' unless (opts[:modes]-%w[ordinary dflash]).empty? && !opts[:modes].empty?
   raise ArgumentError, '--draft required for dflash' if opts[:modes].include?('dflash') && !opts[:draft]
+  if opts[:memory_attribution] && (opts[:modes].uniq != ['ordinary'] || opts[:experimental] || !opts[:drm_card])
+    raise ArgumentError, '--memory-attribution requires ordinary non-experimental mode and --drm-card'
+  end
   raise ArgumentError, 'empty sweep' if [:contexts,:batches,:widths].any? { |k| opts[k].empty? }
   batches = opts[:batches].map { |b| b=='auto' ? nil : Integer(b,10) }
   cases = opts[:contexts].uniq.product(batches.uniq,opts[:modes].uniq).flat_map do |ctx,batch,mode|
@@ -46,6 +50,7 @@ begin
               '--context-size',ctx.to_s,'--limit',opts[:limit].to_s,'--seed',opts[:seed].to_s,'--temperature',opts[:temperature].to_s,'--vram']
       args << '--experimental' if opts[:experimental]
       args += ['--drm-card',opts[:drm_card]] if opts[:drm_card]
+      args << '--memory-attribution' if opts[:memory_attribution]
       args += ['--prefill-batch',batch.to_s] if batch
       args += ['--draft',opts[:draft],'--dflash2-width',width.to_s,'--dflash2-confidence',opts[:confidence].to_s] if width
       args << (opts[:adaptive] ? '--dflash2-adaptive' : '--no-dflash2-adaptive') if width && opts.key?(:adaptive)
@@ -112,6 +117,12 @@ File.open(File.join(dir,'runs.jsonl'),'w') do |jsonl|
         output:File.join(root,'build/iterate',label+'.txt'),engine_log:File.join(root,'build/iterate',label+'.log'))
       memory = nil
       row[:valid] = status.success? && !prefill.nil? && !decode.nil? && memory_line && row[:memory]['error'].nil?
+      if opts[:memory_attribution]
+        line = log.lines.find { |l| l.start_with?('citron r3 memory: ') }
+        row[:r3] = line && JSON.parse(line.delete_prefix('citron r3 memory: '))
+        row[:r3_evidence] = File.join(root,'build/iterate',label+'.r3')
+        row[:valid] = row[:valid] && row.dig(:r3,'status') == 'REVIEW_REQUIRED'
+      end
       failures += 1 unless row[:valid]
       rows << row
       jsonl.puts JSON.generate(row)
