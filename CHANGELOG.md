@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0-beta.1 — candidate, unpublished
+## 0.1.0-beta.1 — source-only pre-release
 
 - Consolidate project context into canonical project, state, operator, validation and experimental guides; preserve historical evidence and enforce document-link integrity in portable CI. No inference or release-gate change.
 
@@ -13,10 +13,10 @@
 - API-only server by default, optional UI; explicit remote binding opt-in; configurable model alias, health/status/Prometheus routes.
 - RDNA4 fragment-layout corrections, memory diagnostics, tests and benchmark tooling inherited from the optimized branch.
 - DFlash2 and PF08 remain experimental; 128K/256K speculative capacity and active KV streaming are deferred.
-- Release remains blocked until all R0–R6 gates pass on the final candidate. Prioritize functional R2 evidence; #6/#8 deeper numerical research and PR #11 remaining aggregate-memory/slow-client hardening are selected for conditional post-beta deferral pending mandatory checks and documented risk acceptance. Focused R2 CPU isolation and ordinary API smoke passed; record final-candidate provenance and explicit residual-risk acceptance before R2 closure. Reuse applicable evidence without mandatory full numerical reruns. R4 requires standalone lifecycle/resource-release evidence and the final soak; llama-swap remains optional compatibility validation. Existing tests, HTTP limits, memory guard and ordinary scope are unchanged.
+- Ordinary beta acceptance completed: [frozen candidate release](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1) and [evidence](https://github.com/tmasabari/citron-rdna4/issues/21). #6/#8 residual numerical research and PR #11 aggregate memory/slow-client fairness are deferred with accepted scoped risk. No universal numerical parity claim, public-network support or guard/test relaxation.
 
 - Product README and developer documentation reorganized for RX 9070; comparative benchmark page includes same-board Strata and pinned original XTX measurements, with explicit workload limitations. No engine behavior changed.
 
-- Harden ordinary acceptance evidence, add replayable soak validation and regression tests, explicit experimental benchmark opt-in, deterministic synthetic reference fixture, cache edit/rewind smoke checks, and pre-push privacy protection. No inference kernel or precision change; current physical gates remain open.
+- Harden ordinary acceptance evidence, add replayable soak validation and regression tests, explicit experimental benchmark opt-in, deterministic synthetic reference fixture, cache edit/rewind smoke checks, and pre-push privacy protection. No inference kernel or precision change; physical gates were open at that stage.
 
 - Add opt-in ordinary R3 memory-attribution evidence for #19. Reuse native allocation tracing and selected-client DRM sampling; physical memory review accepted by the maintainer, closing #19 (see [STATE.md](docs/STATE.md)). No allocator, guard or inference-kernel changes.

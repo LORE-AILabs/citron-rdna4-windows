@@ -1,50 +1,88 @@
+<div align="center">
+
 # Citron-RDNA4
 
-**Local Qwen4-35B-A3B inference optimized for AMD Radeon RX 9070 (16 GiB).**
+### 35B models. 16 GB VRAM. Up to 574 tok/s.
 
-[![Beta candidate CI](https://github.com/tmasabari/citron-rdna4/actions/workflows/beta-ci.yml/badge.svg)](https://github.com/tmasabari/citron-rdna4/actions/workflows/beta-ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+High-speed local AI inference engineered for AMD Radeon RX 9070, powered by native Vulkan.
 
-A lightweight, native Vulkan inference engine for local AI agents and developer workflows. Built on [Citron](https://github.com/kazuho/citron) by Kazuho Oku, with RDNA4-specific compute and memory improvements for gfx1201.
+[![Release](https://img.shields.io/badge/release-v0.1.0--beta.1-brightgreen)](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1)
+[![Native Vulkan](https://img.shields.io/badge/backend-Vulkan-red)](#quick-start)
+[![RX 9070](https://img.shields.io/badge/AMD-RDNA4-red)](benchmark.md)
+[![CI](https://github.com/tmasabari/citron-rdna4/actions/workflows/beta-ci.yml/badge.svg)](https://github.com/tmasabari/citron-rdna4/actions/workflows/beta-ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[Quick start](#quick-start) · [Benchmarks](benchmark.md) · [Documentation](docs/README.md) · [Troubleshooting](docs/GUIDE.md#troubleshooting)
+**[Get Citron-RDNA4](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1)** · [Quick start](#quick-start) · [Benchmarks](benchmark.md) · [Documentation](docs/README.md)
 
-## Why Citron-RDNA4?
+</div>
 
-- **AMD-first:** wave32 cooperative-matrix kernels tuned for RX 9070; no ROCm or CUDA required for native inference.
-- **Compact inference:** Qwen4-35B-A3B IQ3_XXS, packed GGUF weights, host staging and memory guards.
-- **Local agents:** OpenAI-compatible chat and raw completions, streaming, reasoning controls, tools and session/prefix caching.
-- **Fast opt-in decoding:** validated DFlash2 + PF08 performance and deployment candidate; 535.75 tok/s on a matched 4096-token synthetic generation, ~318–322 tok/s on the tested long agent fixture.
-- **Simple deployment:** native CLI and standalone local HTTP API; browser UI and external llama-swap profiles are optional.
+## Maximum performance. Minimum hardware.
 
-**0.1.0-beta.1 candidate — unpublished.** Reviewed source CI passed; controlled recovery, 32K/64K API validation and the enhanced 843-request 64K soak passed on the ordinary engine. R3 physical acceptance is recorded and focused R2 CPU isolation/functional tests passed; R2 evidence linkage and risk disposition, final standalone lifecycle/soak and publication gates remain open. See the [release status](docs/STATE.md).
+| | |
+| :---: | :---: |
+| **574 tok/s**<br>Peak speculative decode | **536 tok/s**<br>Sustained 4,096-output speculative decode |
+| **3,903 tok/s**<br>22K-input long-prompt prefill | **3.19×**<br>Matched speculative decoding acceleration |
+| **128K**<br>Hermes-tested agent profile | **256K**<br>Experimental static context capacity |
 
-## Performance on RX 9070
+Measured on one **RX 9070 16 GiB** with Qwen4-35B-A3B GSQ-RCO IQ3_XXS. The speed highlights use the experimental DFlash2/PF08 profile and are workload-specific. Ordinary inference is the supported public beta; the extended-context profiles remain opt-in.
 
-The ordinary beta and opt-in DFlash2/PF08 candidate have measured RX 9070 results. See [benchmarks](benchmark.md) for matched controls, actual token counts, acceptance, timing boundaries and limitations. Synthetic peaks are not general agent throughput. See [experimental disposition](docs/EXPERIMENTS.md) for support boundaries.
+### Real-world and synthetic performance
+
+| Workload | Decode |
+|---|---:|
+| HTTP synthetic generation (512 tokens) | **566.73 tok/s** |
+| Matched synthetic generation (4,096 tokens) | **535.75 tok/s** |
+| Historical live generation (7,265 tokens) | **404.84 tok/s** |
+| 22K-input fixture (624 tokens) | **321.83 tok/s** |
+| 128K-configured Hermes (23,751 output tokens) | **286.81 tok/s** |
+| Experimental full 256K synthetic context (258,048 input + 4,096 output) | **415.31 tok/s** |
+
+The 535.75 tok/s probe matched the ordinary control's exact greedy token IDs (168.17 tok/s; 99.17% draft acceptance). The other rows are distinct workloads and are not comparable engine speedups. [See measured results and qualifications.](benchmark.md)
+
+## Built for local AI agents
+
+| | |
+|---|---|
+| **Agent-ready** — Hermes-tested; OpenAI-compatible chat/completions, tools, streaming, reasoning and prefix-cache reuse. | **AMD-first** — wave32 cooperative-matrix compute for RDNA4; no CUDA or ROCm runtime required. |
+| **Long context** — 128K agent profile and static host-backed 256K feasibility on 16 GiB VRAM. | **Memory stability** — explicit guards, host staging, cache lifecycle and clean GPU resource recovery. |
+
+### From 16K to 256K
+
+| Profile | Context | Status |
+|---|---:|---|
+| Ordinary beta | 16K / 32K / 64K | Released and validated |
+| Turbo — DFlash2 + PF08 | 16K / 32K / 64K | Experimental; [opt-in launcher](docs/EXPERIMENTS.md#recommended-dflash2--pf08-candidate-parameters) |
+| Long context — Hermes | 128K | Maintainer-used, Hermes-tested experimental [profile](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/rx9070/HERMES-LONG-CONTEXT-BASELINE.md) |
+| Long context — static host-backed KV | 256K | Experimental [preview](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/rx9070/EX06-PR-CLOSURE.md) |
+
+The 128K Hermes profile completed real multi-turn requests (up to 55,979 actual prompt tokens), including one 23,751-token generation at 286.81 tok/s. The 256K experiment exercised all 262,144 combined input/output tokens on a synthetic fixture. Context includes both input and output; formal ordinary beta support stops at 64K. Active KV streaming is still research, not an implemented feature.
+
+**Beta stability:** final ordinary 64K-configured soak — **873 completed requests, 0 failed, no sampled VRAM/GTT growth**, and exact GPU idle memory recovery on all three server shutdowns. [Release acceptance](https://github.com/tmasabari/citron-rdna4/issues/21).
 
 ## Quick start
 
-### 1. Build
+On Ubuntu 26.04 with recent Mesa RADV and cooperative-matrix-capable GLSL tooling.
 
-On Ubuntu 26.04 with recent Mesa RADV and cooperative-matrix-capable GLSL tooling:
+### 1. Install the released source
 
 ```sh
 sudo apt-get update
 sudo apt-get install -y git git-lfs ruby ruby-dev ruby-minitest ruby-webrick rake \
   build-essential cmake libvulkan-dev mesa-vulkan-drivers vulkan-tools \
   glslc spirv-tools unzip ca-certificates curl
+
 git lfs install
-GIT_LFS_SKIP_SMUDGE=1 git clone --recurse-submodules https://github.com/tmasabari/citron-rdna4.git
+GIT_LFS_SKIP_SMUDGE=1 git clone --branch v0.1.0-beta.1 --recurse-submodules \
+  https://github.com/tmasabari/citron-rdna4.git
 cd citron-rdna4
-git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt
+git -C deps/qwen4-langfix lfs pull --include='/langfix_v4.pt' --exclude=''
 rake compile
 bin/citron --version
 ```
 
-### 2. Configure model and GPU
+### 2. Configure the model and RX 9070
 
-Download or reuse the [tested two-shard model](docs/GUIDE.md#tested-model-setup) and verify its checksums. Set the first shard path and the Vulkan index of your discrete RX 9070.
+Download or reuse the exact [tested GGUF model pair and PLE](docs/GUIDE.md#tested-model-setup) and verify the hashes. Model weights are not bundled.
 
 ```sh
 read -r -p 'Absolute path to first GGUF shard: ' CITRON_MODEL
@@ -53,13 +91,15 @@ read -r -p 'Vulkan index of RX 9070: ' CITRON_GPU
 export CITRON_MODEL CITRON_GPU
 ```
 
-### 3. Run
+### 3. Start inference
 
 ```sh
 deployment/rx9070/serve-ordinary.sh 32768 4096
 ```
 
-For higher throughput with the verified target, PLE and Q8_0 drafter, explicitly opt into the recommended 64K candidate:
+For 64K ordinary inference, use `65536 4096`; for 16K use `16384 32`.
+
+**Turbo (experimental):** stop the ordinary server first, verify the [Q8_0 drafter](docs/GUIDE.md#tested-model-setup), and run the fixed DFlash2 + PF08 profile:
 
 ```sh
 read -r -p 'Absolute path to verified Q8_0 drafter: ' CITRON_DRAFT
@@ -67,42 +107,19 @@ export CITRON_DRAFT
 ruby deployment/rx9070/serve-dflash2-candidate.rb
 ```
 
-Stop the ordinary server first. This launcher auto-detects the RX 9070 if CITRON_GPU is unset, applies the verified fixed width8/PF08 profile, and defaults to greedy reasoning-off requests. It retains `--experimental`; choose reasoning/sampling per request. [All parameters](docs/EXPERIMENTS.md#recommended-dflash2--pf08-candidate-parameters).
-
-Connect your agent or OpenAI-compatible client to **http://127.0.0.1:8083/v1** using model **qwen4-35b-a3b-rdna4**.
+| Client setting | Value |
+|---|---|
+| OpenAI-compatible base URL | `http://127.0.0.1:8083/v1` |
+| Model | `qwen4-35b-a3b-rdna4` |
 
 ```sh
 curl -fsS http://127.0.0.1:8083/v1/models
-curl -fsS http://127.0.0.1:8083/v1/chat/completions \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"qwen4-35b-a3b-rdna4","messages":[{"role":"user","content":"Explain binary search."}],"max_tokens":128,"temperature":0}'
 ```
 
-The HTTP service has no built-in authentication. Keep it on loopback; model allocation is lazy on first inference.
+Single active inference; trusted local loopback only. The HTTP API is unauthenticated; do not expose it directly to untrusted networks. Other GPUs/models, Windows/WSL and multi-tenant operation are not certified.
 
-## Choose a configuration
+## Explore & contribute
 
-| Context | Physical prefill batch | Status |
-|---:|---:|---|
-| 16K | 32 | Small beta candidate |
-| 32K | 4096 | Default beta candidate |
-| 64K | 4096 | Long beta candidate |
-| 128K ordinary | 4096 | Historical smoke; experimental |
-| DFlash2 + PF08, 16K / 32K / 64K | 4096 | Validated opt-in performance and deployment candidate; not full support |
+[Full benchmarks](benchmark.md) · [Installation & model guide](docs/GUIDE.md) · [Deployment](deployment/rx9070/README.md) · [Experimental tuning](docs/EXPERIMENTS.md) · [Troubleshooting](docs/GUIDE.md#troubleshooting) · [Report an issue](https://github.com/tmasabari/citron-rdna4/issues) · [Release status](docs/STATE.md)
 
-One GPU engine and one active inference at a time. Context includes input and output. Other GPUs, models, Windows/WSL and 256K are not certified. Active KV streaming is not implemented.
-
-## Developer resources
-
-| Guide | What you will find |
-|---|---|
-| [Getting started](docs/GUIDE.md#getting-started) | Prerequisites, CLI, API, UI, tests |
-| [Model setup](docs/GUIDE.md#tested-model-setup) | Exact files, checksums, compatible PLE |
-| [Deployment](deployment/rx9070/README.md) | Context profiles, llama-swap, monitoring |
-| [Benchmarks](benchmark.md) | RX 9070 vs Strata vs original XTX |
-| [Experimental tuning](docs/EXPERIMENTS.md#experimental-tuning) | DFlash2, PF08, memory controls |
-| [Troubleshooting](docs/GUIDE.md#troubleshooting) | Build, device, memory and API failures |
-| [Architecture](docs/PROJECT.md#architecture) | Compute, memory and scheduling |
-| [Release status](docs/STATE.md) | Validation, limitations and open gates |
-
-MIT licensed. Original upstream copyright and attribution retained. Contributions welcome with reproducible, privacy-reviewed evidence; see [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [changelog](CHANGELOG.md).
+MIT licensed. Built on [Citron](https://github.com/kazuho/citron) by Kazuho Oku; original copyright, upstream attribution and dependency licenses retained. See [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [changelog](CHANGELOG.md).
