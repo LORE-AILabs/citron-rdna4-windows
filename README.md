@@ -4,7 +4,7 @@
 
 ### 35B models. 16 GB VRAM. Up to 574 tok/s.
 
-High-speed local AI inference engineered for AMD Radeon RX 9070, powered by native Vulkan.
+High-speed local AI inference engineered for AMD RDNA4 GPUs, powered by native Vulkan adapted from [Citron](https://github.com/kazuho/citron). Its focus is fast Qwen4-35B-A3B inference on a single RX 9070 with 16 GiB VRAM, long-context agent workflows and efficient use of GPU memory.
 
 [![Release](https://img.shields.io/badge/release-v0.1.0--beta.1-brightgreen)](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1)
 [![Native Vulkan](https://img.shields.io/badge/backend-Vulkan-red)](#quick-start)
