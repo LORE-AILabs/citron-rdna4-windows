@@ -2,7 +2,7 @@
 
 ## Mission and supported boundary
 
-Focused independent 0.1.0-beta.1 stabilization of Citron for RX 9070 (gfx1201), 16 GiB, native Linux/Mesa RADV Vulkan. Prioritize correctness and memory safety, then measured performance. The beta is unpublished; [current state](STATE.md) is authoritative, and [validation](VALIDATION.md) defines the gates.
+Focused independent 0.1.0-beta.1 stabilization of Citron for RX 9070 (gfx1201), 16 GiB, native Linux/Mesa RADV Vulkan. Prioritize correctness and memory safety, then measured performance. The [source-only beta is released](https://github.com/tmasabari/citron-rdna4/releases/tag/v0.1.0-beta.1); [current state](STATE.md) is authoritative, and [validation](VALIDATION.md) defines the gates.
 
 - Ordinary Qwen4-35B-A3B GSQ-RCO IQ3_XXS with the exact validated PLE; [model setup](GUIDE.md#tested-model-setup) owns the hashes.
 - Single active inference and standalone loopback OpenAI-compatible API. Supported candidate contexts/physical batches: 16K/32, 32K/4096, 64K/4096. External llama-swap integration is optional, not a runtime dependency or beta gate.
