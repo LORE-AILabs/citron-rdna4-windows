@@ -8,9 +8,9 @@ This is the normative acceptance contract. [State](STATE.md) records what has pa
 |---|---|
 | R0 identity | New independent non-fork repo, default main from a sanitized source snapshot, Issues enabled; original repo unchanged. |
 | R1 build | Clean recursive clone with LFS smudging disabled and only the pinned LangFix v4 build checkpoint explicitly fetched and hash-verified; rake release_check passes (native, portable, Ruby suite, every production SPIR-V validated); clean-machine headless install. |
-| R2 correctness | Pass the [functional correctness and risk disposition checks](#r2-correctness-and-priority) on the final ordinary candidate. No unexplained critical divergence. |
+| R2 correctness | Representative [functional checks, CPU-only isolation regression and risk disposition](#r2-correctness-and-priority); final ordinary smoke and reusable evidence as specified below. No material correctness defect or unexplained critical divergence. |
 | R3 physical fit | 16K/32K/64K near capacity (input plus output within cap) at approved batch, measured >=512 MiB reserve, no unintended spill, guard rejection and recovery. 3 repeats, 4096-output generation where room allows. |
-| R4 server | Cold/warm/session-isolated cache parity, JSON and SSE errors, monitoring routes before/during/after inference, alias, cancellation and rewind/edited prompts, llama-swap switch/restart. 30 min minimum soak + 50 requests; no OOM, stale state or sustained memory growth. |
+| R4 server | Standalone API: cold/warm/session-isolated cache parity, JSON and SSE errors, monitoring before/during/after inference, alias, cancellation and rewind/edited prompts, graceful shutdown/restart and GPU resource release. Final 30 min minimum soak + 50 requests; no OOM, stale state or sustained memory growth. llama-swap is optional. |
 | R5 supply chain | Review pinned dependencies/notices, source-only tag, reproducible source checksum and commit pin, CI passed at candidate SHA, no weights/secrets, redacted evidence. |
 | R6 publication | Maintainer verifies all prior gates on same immutable candidate SHA; create annotated v0.1.0-beta.1 tag; mark GitHub release prerelease. Do not tag if any gate failed or unknown. |
 
@@ -24,16 +24,35 @@ Prioritize user impact over numerical equivalence. This policy applies to the or
 |---|---|---|
 | P0 | Critical safety, corruption, isolation or crash defect | Block; fix before release |
 | P1 | Material inference or required functionality failure | Block; fix or explicitly narrow supported scope |
-| P2 | Reproducible numerical difference without demonstrated material failure | Investigate enough to assess risk; conditional deferral with maintainer approval |
+| P2 | Reproducible numerical difference or bounded limitation without demonstrated material failure in the supported scope | Focused validation and explicit maintainer risk acceptance; deeper work conditionally deferred |
 | P3 | Optional universal parity, new engines or deeper numerical research | Post-beta |
 
-**Required R2 validation:**
+**Required R2 validation (focused):**
 
-- On all three supported ordinary profiles (16K/32, 32K/4096, 64K/4096), verify stable greedy expected-token fixtures within the same configuration, finite/valid sampled outputs, expected UTF-8 text, JSON semantics, tool name/arguments and stop behavior. Use synthetic fixtures with predeclared expected results, including the implicated UTF-8/JSON cases where applicable.
-- Exercise actual multi-token prefill at width 32 and 4096 in the applicable profiles, not just configured batch labels. Cover ordinary CLI and server scheduling where relevant. Rerun the known [#6](https://github.com/tmasabari/citron-rdna4/issues/6) scalar/batch difference and [#8](https://github.com/tmasabari/citron-rdna4/issues/8) corrected CPU/GPU diagnostic (20/23 top-1 matches historically; positions 2, 14, 19 differ). Match tokens, effective model/PLE, context and KV precision; record each actual backend and dispatch width. Verify actual CPU-only scheduling and retain ranks/margins, existing intermediate traces and failing comparisons.
-- Reuse existing diagnostics; time-box additional research. Preserve exact parity for required deterministic fixtures, cache reuse and explicitly lossless paths. A changed valid token across different arithmetic paths is not itself a critical defect; neither small margins nor another engine's similar behavior proves correctness. [Strata's chunk-size observations](https://github.com/Niko1221/Strata/blob/main/docs/QWEN4_35B.md) are precedent, not Citron acceptance evidence.
+- **Functional acceptance:** verify representative ordinary greedy expected output, valid sampled generation, expected UTF-8 text, JSON semantics, tool name/arguments and stop behavior with fixed synthetic fixtures and predeclared expected results. Include the implicated UTF-8/JSON functional cases where applicable. Run the full feature set on a representative supported profile; verify stable greedy/valid output and operation of all three supported ordinary profiles with existing R2/R3/R4 evidence. No new exhaustive feature-by-profile Cartesian matrix is required. A short final-candidate ordinary functional smoke (same-configuration greedy expected result and valid sampled output) remains mandatory; run any additional feature checks whose previous evidence is missing or invalidated.
+- **CPU reference isolation:** verify actual CPU-only scheduling, not only a CPU configuration flag, using the existing structured auditor. If valid audit evidence is reusable, do not repeat it. Otherwise use the bounded isolation-only diagnostic; it retains the audited/unaudited reference check and strict greedy reference evidence without running GPU numerical comparisons. Build the pinned reference executables if not already built for the relevant source:
 
-**Conditional disposition:** #6 and #8 are P2 pending focused validation. Only after functional checks pass, the CPU-isolation correction and regression are verified on the candidate, and the remaining numerical discrepancies have a documented, evidence-based severity assessment with explicit maintainer approval may they remain open as non-blocking residual risks. Record known failures as failures, not passes; do not relax existing tests, thresholds or guards. Any demonstrated material failure, unexplained critical divergence or missing mandatory evidence blocks R2. Defer broader investigation of non-critical arithmetic differences (P3); do not require universal CPU/GPU bit equivalence or cross-engine agreement.
+      JOBS=8 rake reference
+      python3 diagnostics/issue8/run.py --model "$CITRON_MODEL" --cpu-isolation-only
+
+  Exit 0 from this mode verifies the CPU isolation regression only, not R2 acceptance or CPU/GPU parity. Use the exact pinned model and built source; retain diagnostics under ignored build directories. Portable control-flow tests: `python3 -B -m unittest discover -s test -p issue8_isolation_mode_test.py`.
+- **Production dispatch coverage:** exercise actual ordinary widths 32 and 4096 where applicable, not just configured batch labels. Reuse final R3 near-capacity runs and applicable R4 cache/server schedule evidence rather than repeating a separate numeric parity sweep. If actual-width or relevant functional evidence is missing, run the smallest applicable representative fixture and record what it exercises.
+- **Evidence reuse:** retain verifiable prior passing functional and CPU-isolation evidence when relevant inference/reference/API code, dependencies, model/PLE, driver, configuration, fixtures and test criteria are unchanged. Record the original source/evidence and justification on the final candidate; rerun affected checks for meaningful changes or missing provenance. Do not repeat expensive diagnostics solely for documentation or reporting changes. Do not treat short smoke as evidence for unexercised wide-batch or cache paths.
+- Retain all known [#6](https://github.com/tmasabari/citron-rdna4/issues/6) GPU scalar/batch and [#8](https://github.com/tmasabari/citron-rdna4/issues/8) CPU/GPU numerical comparisons (historically 20/23 top-1 matches; positions 2, 14, 19 differ). No mandatory rerun of the full comparison, dense/sparse or layer trace merely to reproduce known discrepancies. Rerun only targeted diagnostics if relevant code/reference changes invalidate the risk evidence, or focused functional tests expose a possible material failure. Strict optional numerical diagnostics retain their failure reporting; preserve exact parity for required deterministic fixtures, cache reuse and explicitly lossless paths. A changed valid token across different arithmetic paths is not itself a critical defect; small margins and other engines are not acceptance evidence.
+
+**Conditional disposition:** #6 and #8 remain open, provisional P2. After the mandatory focused checks and evidence-reuse review, record the remaining numerical differences and limitations, evidence-based severity and explicit maintainer risk acceptance. Only then is the deferred numerical research non-blocking. Any material failure, unexplained critical divergence or missing required evidence blocks R2. Do not relax existing tests, thresholds or guards or claim universal CPU/GPU or cross-batch parity. The full issue8 comparison remains available as an optional research/defect diagnostic.
+
+## Conditional post-beta deferrals
+
+For 0.1.0-beta.1, the maintainer has selected the following remaining research/hardening for conditional post-beta deferral. Selection is not final residual-risk acceptance. Record the candidate evidence and explicit acceptance in [STATE.md](STATE.md) before closing the applicable gate.
+
+| Tracking | Deferred work | Mandatory before beta |
+|---|---|---|
+| [#6](https://github.com/tmasabari/citron-rdna4/issues/6) (P2 provisional) | Full scalar/batch numerical root cause and universal batch invariance | Focused functional and actual-width coverage above; reuse known discrepancy evidence if applicable. Keep issue open. |
+| [#8](https://github.com/tmasabari/citron-rdna4/issues/8) (P2 provisional) | Exhaustive CPU/GPU layer-by-layer numerical equivalence | CPU-only isolation regression and focused functional checks above; reuse comparison evidence where applicable. Keep issue open. Full comparison/deep capture is optional unless needed to diagnose a blocker. |
+| [PR #11](https://github.com/tmasabari/citron-rdna4/pull/11) residual hardening (P2 provisional within trusted-local scope) | Aggregate HTTP body-memory budgeting and slow/long-client slot fairness | Preserve 128 MiB per-request and eight-client limits, rejection/error handling, local-only security boundary, HTTP regression coverage, monitoring/disconnect recovery and R4 soak; complete R5 security review. Accept documented residual risk only for trusted loopback, single-user use. PR stays merged. |
+
+Any P0/P1 defect, material failure or missing mandatory evidence blocks release. Do not make numeric diagnostic failures pass, weaken existing tests or request/memory guards, or widen the supported security boundary. The [security policy](../SECURITY.md) remains in effect. [#19](https://github.com/tmasabari/citron-rdna4/issues/19) is mandatory R3 work, not a deferral.
 
 ## Native CI dependency provisioning
 
@@ -43,7 +62,7 @@ The native CI checkout disables LFS hydration (`lfs: false` and `GIT_LFS_SKIP_SM
 
 From clean clone, fetch the pinned LangFix LFS object (`git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt`), stop all other GPU engines. Set CITRON_MODEL and CITRON_GPU to verified values. Capture git rev-parse HEAD, git submodule status --recursive, ruby -v, glslc --version, vulkaninfo --summary, lspci, model SHA256, DRM card and idle VRAM/GTT. Run JOBS=8 rake release_check and diagnostics/rx9070-matrix.rb --help before using pinned exact CLI. Run ordinary matrix at 16/32/64K with batch 32/4096/4096; use distinct fixed synthetic near-limit fixtures plus stable reference oracle. Include 22K/4096-output at 32K or 64K, 3 warmup-excluded repeats per configuration.
 
-Start each profile sequentially via deployment/rx9070/serve-ordinary.sh; run ruby diagnostics/rx9070-api-smoke.rb and ruby diagnostics/beta-api-smoke.rb. Test genuine disconnected SSE, prompt edits, context overrun, competing GPU allocation guard with safe controlled limits, sampled generation and repeated requests. Capture actual peak VRAM/GTT, process RSS and per-request counters. Stop server before switching. Run llama-swap config validation and actual switching, then re-run smoke. Record failure details rather than masking errors.
+Start each profile sequentially via deployment/rx9070/serve-ordinary.sh; run ruby diagnostics/rx9070-api-smoke.rb and ruby diagnostics/beta-api-smoke.rb. Test genuine disconnected SSE, prompt edits, context overrun, competing GPU allocation guard with safe controlled limits, sampled generation and repeated requests. Capture actual peak VRAM/GTT, process RSS and per-request counters. Stop each owned standalone server gracefully; verify exit, resource release and fresh-process restart/smoke. Run llama-swap config validation and actual switching only if choosing to validate that optional integration. Record failure details rather than masking errors.
 
 Run security review of network surface, GGUF trust boundary, logs, HTTP request validation, and dependency licenses; fix critical findings before publishing. CI is not GPU evidence. Record exact commands, source hash, model hashes, driver, fixture hashes, outcomes and redacted logs in docs/STATE.md or linked evidence. For unresolved correctness, apply the R2 disposition above; narrow supported mode with owner approval or keep release blocked if material risk remains.
 
@@ -182,9 +201,9 @@ screening only.
 
 ### 3. Required acceptance
 
-- Complete the R2 functional checks and recorded disposition for #6/#8 above; do not claim full numerical parity.
+- Complete the R2 functional checks and recorded disposition for #6/#8 above; do not claim full numerical parity. Record the separate trusted-local residual-risk disposition for PR #11 under R4/R5.
 - Near-limit actual inference at all three ordinary profiles, three repetitions, headroom at least configured 512 MiB, guard rejection/recovery, no silent fallback.
-- JSON/SSE, cache edit/rewind/isolation, stop, sampled generation, real disconnect and recovery, llama-swap switching; at least 30 minutes and 50 requests on long profile, memory trend review.
+- JSON/SSE, cache edit/rewind/isolation, stop, sampled generation, real disconnect and recovery, standalone graceful shutdown/restart and resource release; at least 30 minutes and 50 requests on long profile, memory trend review. llama-swap switching is optional compatibility validation.
 - Final clean install and CI, security/license/source-only release checks.
 
 Use [beta gate contract](#mandatory-gates-before-publication) for exact release criteria. Use [comparison protocol](#benchmark-comparison-methodology) for matched engine workloads. Historical experimental diagnostics are in [PF08](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/rx9070/PF08-CORRECTNESS.md), [DFlash2](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/rx9070/DFLASH-RDNA4-PARITY.md) and [prefill](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/rx9070/PF06-PF08-OPTIMIZATION.md); no relaxed thresholds or active KV streaming claims.
@@ -200,10 +219,26 @@ Keep raw evidence under ignored `build/` directories. Do not publish until all m
 ### Local checks
 
 1. Verify clean source and approved public Git identity. Fetch the pinned LangFix LFS object (`git -C deps/qwen4-langfix lfs pull --include=langfix_v4.pt`), then run `rake policy_test`, `JOBS=8 rake release_check`, public tree/history checks, and record the commit and submodule pins. A clean recursive checkout on a target machine is still required for R1.
-2. In a clean ordinary environment, run the 16K launcher on a dedicated port and both API smoke tests. Verify status context 16384 and draft disabled. Stop it before starting llama-swap.
-3. Export `CITRON_ROOT="$PWD"` plus the verified model and Vulkan GPU index; launch `llama-swap -listen 127.0.0.1:8090 -config deployment/rx9070/llama-swap.yaml`. In another terminal obtain its actual PID from `ss -lptn 'sport = :8090'`; run `ruby diagnostics/beta-swap-smoke.rb http://127.0.0.1:8090 PROXY_PID`. This tests 16K→32K→64K→16K, directly checks each backend status, requires the previous process gone, and compares the first and final 16K message. It assumes Linux /proc and direct child/descendant ownership; if the proxy uses a different launch topology, inspect the backend processes manually rather than weakening the gate. Keep other inference engines stopped. Stop the dedicated proxy after testing.
-4. R2: complete [functional correctness and priority](#r2-correctness-and-priority). Reuse the existing same-token, CPU-isolation, production verifier and batch diagnostics. Grouped GPU logits are not production equivalence. Keep numerical discrepancies visible and require explicit evidence-based disposition; no blanket near-tie waiver.
-5. R0: historical unreachable objects/workflow metadata require GitHub-side review; local guards cannot erase prior disclosure. Do not import legacy history. Review source, network boundary and dependency notices. Never distribute weights or binaries with this beta.
+2. R4 standalone lifecycle: in a clean ordinary environment, run the 16K launcher on a dedicated port and both API smoke tests. Verify status context 16384 and draft disabled. Record pre-launch idle board memory, the owned PID, active client memory and a fixed greedy response. Gracefully stop that process (TERM and wait; never kill unrelated processes); verify exit, port release and no unexplained retained GPU memory after settling. Restart the same standalone profile, repeat smoke and verify the fixed response. Reuse valid existing evidence for these lifecycle assertions; otherwise perform the missing checks. The final 30-minute/50-request soak is still mandatory under the evidence-reuse policy.
+3. R2: complete [focused functional correctness and priority](#r2-correctness-and-priority). Reuse applicable previous passing evidence, run the final smoke and any missing CPU isolation/functional checks, and record #6/#8 residual-risk disposition. Full numeric reruns are not mandatory unless relevant changes or material failures require investigation.
+4. R0: historical unreachable objects/workflow metadata require GitHub-side review; local guards cannot erase prior disclosure. Do not import legacy history. Review source, network boundary and dependency notices. Never distribute weights or binaries with this beta.
+
+### Optional llama-swap compatibility
+
+Citron's standalone local API does not depend on a proxy. The supplied
+llama-swap configuration and diagnostic remain available; their execution
+is not a beta release gate. Do not claim proxy compatibility for untested
+versions and configurations. If validating it, stop any standalone backend,
+export `CITRON_ROOT="$PWD"` plus verified model and GPU, launch
+`llama-swap -listen 127.0.0.1:8090 -config deployment/rx9070/llama-swap.yaml`,
+obtain its actual PID from `ss -lptn 'sport = :8090'` and run
+`ruby diagnostics/beta-swap-smoke.rb http://127.0.0.1:8090 PROXY_PID`.
+The test checks 16K→32K→64K→16K switching, prior backend exit and equal
+first/final 16K messages. It assumes Linux /proc and direct descendant
+ownership; inspect different topologies manually rather than claiming an
+unsupported pass. Stop the dedicated proxy after testing. A defect in core
+standalone functionality discovered through any integration still blocks
+release when P0/P1.
 
 ### Source package (not publication)
 
@@ -308,7 +343,7 @@ Set CITRON_MODEL, CITRON_GPU, CITRON_DRM_CARD, CITRON_PROMPT_16K, CITRON_PROMPT_
 
     bash diagnostics/beta-acceptance.sh
 
-The driver verifies the exact model hashes, builds/tests, runs sequential matrix and strict emitted-count/VRAM checks, then exercises API/cache/SSE and a minimum 30-minute/50-request soak on 64K. Evidence stays under build/beta-evidence (ignored); review memory trend and actual cancellation metrics. Remaining manual checks: reference logits and stable greedy fixtures, explicit budget rejection/recovery, llama-swap switching, clean install, CI, security and notice review. Never tag merely because this script exits zero.
+The driver verifies the exact model hashes, builds/tests, runs sequential matrix and strict emitted-count/VRAM checks, then exercises API/cache/SSE and a minimum 30-minute/50-request soak on 64K. Evidence stays under build/beta-evidence (ignored); review memory trend and actual cancellation metrics. Remaining manual checks: focused R2 evidence review, final functional smoke, any missing CPU isolation/actual-width coverage and #6/#8 disposition; #19 GTT attribution, guard/recovery and standalone shutdown/restart/resource-release evidence review (rerun if affected); PR #11 residual-risk disposition, clean install, exact-candidate CI, privacy, security and notice review. llama-swap is an optional compatibility diagnostic. Never tag merely because this script exits zero.
 
 ## Issue 10: same-process GPU recovery validation
 

@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
-from analyze import check_audit, compare, trace_compare, routing_compare
+from analyze import check_audit, compare, trace_compare, routing_compare, vectors
 
 ROOT=Path(__file__).resolve().parents[2]
 FIXTURE="328338bc8cdcf1289572c30eb3f432b02e05f3c2ff104d2a511b62ee7ccf3c40"
@@ -42,15 +42,34 @@ def run(out, name, args, env, permitted=(0,)):
         if child.returncode not in permitted: raise subprocess.CalledProcessError(child.returncode,args)
     return out/f"{name}.stdout"
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
+def parse_args(argv=None):
+    p=argparse.ArgumentParser(description=__doc__, epilog=(
+        "Use --cpu-isolation-only for the focused CPU regression. The optional full comparison "
+        "still returns 2 for numeric mismatches. No mode by itself closes R2."))
     p.add_argument("--model",type=Path,required=True)
-    p.add_argument("--gpu",type=int,required=True)
-    p.add_argument("--confirm-exclusive-gpu",action="store_true",required=True)
+    p.add_argument("--gpu",type=int,help="required for the full GPU comparison")
+    p.add_argument("--confirm-exclusive-gpu",action="store_true")
+    p.add_argument("--cpu-isolation-only",action="store_true",
+                   help="audit CPU-only reference scheduling and noninterference; do not run GPU comparisons")
     p.add_argument("--allow-dirty",action="store_true",help="record a diagnostic working-tree run only")
-    p.add_argument("--layers",action="store_true",help="additional slower group=1 sparse/dense layer capture")
-    args=p.parse_args()
-    if args.gpu<0: p.error("GPU must be nonnegative")
+    p.add_argument("--layers",action="store_true",help="optional deeper layer capture (post-beta research unless needed to diagnose a blocker)")
+    args=p.parse_args(argv)
+    if args.cpu_isolation_only:
+        if args.layers or args.gpu is not None or args.confirm_exclusive_gpu:
+            p.error("--cpu-isolation-only cannot be combined with GPU or layer options")
+    elif args.gpu is None or not args.confirm_exclusive_gpu:
+        p.error("full comparison requires --gpu and --confirm-exclusive-gpu")
+    if args.gpu is not None and args.gpu<0: p.error("GPU must be nonnegative")
+    return args
+
+def verify_unchanged(source,status,subs,artifact_hashes,diagnostic_hashes):
+    if source!=command("git","rev-parse","HEAD") or status!=command("git","status","--porcelain","--ignore-submodules=none") or subs!=command("git","submodule","status","--recursive"):
+        raise ValueError("source identity changed during run")
+    if any(sha(ROOT/name)!=digest for name,digest in (artifact_hashes|diagnostic_hashes).items()):
+        raise ValueError("diagnostic or compiled artifact changed during run")
+
+def main(argv=None):
+    args=parse_args(argv)
     os.umask(0o077)
     model=args.model.absolute()
     suffix="-00001-of-00002.gguf"
@@ -65,10 +84,12 @@ def main():
         if status and not args.allow_dirty: raise ValueError("clean committed source required (or --allow-dirty for nonfinal evidence)")
         if any(line.startswith(("+","-","U")) for line in subs.splitlines()): raise ValueError("unpinned submodule")
         if command("git","-C","deps/llama.cpp","rev-parse","HEAD")!=PIN: raise ValueError("llama.cpp pin differs")
-        vulkan=command("vulkaninfo","--summary")
-        device=re.search(rf"(?ms)^GPU{args.gpu}:\s*(.*?)(?=^GPU\d+:|\Z)",vulkan)
-        if not device or not re.search(r"\bRX 9070\b(?!\s+XT\b)",device.group(1)) or not re.search(r"driverName\s*=\s*radv\b",device.group(1),re.I):
-            raise ValueError("selected Vulkan device is not RX 9070 RADV")
+        device=None
+        if not args.cpu_isolation_only:
+            vulkan=command("vulkaninfo","--summary")
+            device=re.search(rf"(?ms)^GPU{args.gpu}:\s*(.*?)(?=^GPU\d+:|\Z)",vulkan)
+            if not device or not re.search(r"\bRX 9070\b(?!\s+XT\b)",device.group(1)) or not re.search(r"driverName\s*=\s*radv\b",device.group(1),re.I):
+                raise ValueError("selected Vulkan device is not RX 9070 RADV")
         if (sha(model),sha(shard2))!=(MODEL1,MODEL2): raise ValueError("model or PLE hash mismatch")
         env=runtime_env()
         exe=ROOT/"build/reference-logits"
@@ -82,11 +103,12 @@ def main():
         diagnostic_paths=[f for f in sorted((ROOT/"diagnostics/issue8").glob("*")) if f.is_file()]
         diagnostic_paths += [ROOT/"diagnostics/reference-logits.cpp",ROOT/"diagnostics/reference-greedy.cpp"]
         diagnostic_hashes={str(f.relative_to(ROOT)):sha(f) for f in diagnostic_paths}
-        meta={"source":source,"dirty":bool(status),"submodules":subs,"vulkan_device":device.group(1),
+        meta={"source":source,"dirty":bool(status),"submodules":subs,"vulkan_device":device.group(1) if device else None,
+              "mode":"cpu-isolation-only" if args.cpu_isolation_only else "full-comparison",
               "gpu":args.gpu,"model_shard_hashes":[MODEL1,MODEL2],"reference_sha256":sha(exe),
               "reference_greedy_sha256":sha(greedy),"compiler":command(os.environ.get("CXX","c++"),"--version").splitlines()[0],
               "capacity":CAP,"positions":POSITIONS,"vocab":VOCAB,"candidate_count":20,
-              "fixture_sha256":FIXTURE,"explicit_gpu_exclusivity_confirmation":True,
+              "fixture_sha256":FIXTURE,"explicit_gpu_exclusivity_confirmation":args.confirm_exclusive_gpu,
               "citron_env":{k:v for k,v in env.items() if k.startswith("CITRON_")},
               "diagnostic_files":diagnostic_hashes,"compiled_artifacts":artifact_hashes,
               "reference_ldd":command("ldd",str(exe)),"greedy_ldd":command("ldd",str(greedy))}
@@ -113,6 +135,15 @@ def main():
         greedy_ids=[int(x) for x in g.read_text().splitlines()]
         if len(greedy_ids)!=16 or any(not 0<=x<VOCAB for x in greedy_ids): raise ValueError("invalid greedy reference IDs")
         (out/"cpu-isolation.json").write_text(json.dumps({"logits":audit_result,"greedy":greedy_audit,"noninterference":True},indent=2))
+        if args.cpu_isolation_only:
+            # The full comparison performs these geometry/finite checks while
+            # comparing vectors. Preserve them in the focused CPU-only path.
+            for _ in vectors(cpu,VOCAB,POSITIONS):
+                pass
+            verify_unchanged(source,status,subs,artifact_hashes,diagnostic_hashes)
+            print(json.dumps({"status":"CPU_ONLY_ISOLATION_VERIFIED","dirty":bool(status),
+                              "evidence":str(out),"r2":"FUNCTIONAL_CHECKS_AND_DISPOSITION_REQUIRED"}))
+            return 0
         common=["ruby","diagnostics/issue8/gpu-trace.rb","--gpu",str(args.gpu),"--capacity",str(CAP)]
         prod=run(out,"gpu-production",common+["--mode","production",model,fixture],env)
         sparse=run(out,"gpu-split32",common+["--mode","grouped",model,fixture],env)
@@ -161,10 +192,7 @@ def main():
             model,fixture,g,str(args.gpu),str(CAP),"4096","16"],env,permitted=(0,2))
         continued=json.loads(continuation.read_text())
         parity=all(continued["results"][name]["parity"] is True for name in ("cli","server_cold","server_warm"))
-        if source!=command("git","rev-parse","HEAD") or status!=command("git","status","--porcelain","--ignore-submodules=none") or subs!=command("git","submodule","status","--recursive"):
-            raise ValueError("source identity changed during run")
-        if any(sha(ROOT/name)!=digest for name,digest in (artifact_hashes|diagnostic_hashes).items()):
-            raise ValueError("diagnostic or compiled artifact changed during run")
+        verify_unchanged(source,status,subs,artifact_hashes,diagnostic_hashes)
         print(json.dumps({"status":result["status"],"mismatches":result["mismatches"],"evidence":str(out),
                           "continuation_parity":parity,"r2":"BLOCKED_PENDING_DISPOSITION"}))
         return 2 if result["mismatches"] or not parity else 0

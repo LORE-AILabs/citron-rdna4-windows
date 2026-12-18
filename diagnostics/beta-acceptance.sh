@@ -106,4 +106,12 @@ for entry in '16384 32' '32768 4096' '65536 4096'; do
   fi
   cleanup
 done
-printf 'Automated candidate checks passed; still requires reference correctness, guard/recovery, llama-swap, license/CI review and maintainer sign-off.\nEvidence: %s\n' "$out"
+printf '%s\n' \
+  'Automated candidate checks passed; beta release gates are not yet closed.' \
+  'Remaining: focused R2 evidence review/final smoke, missing isolation checks and #6/#8 disposition;' \
+  '#19 GTT attribution, guard/recovery and standalone shutdown/restart/resource-release evidence review;' \
+  'PR #11 trusted-local residual-risk disposition, clean install, privacy/security/licenses,' \
+  'exact-candidate CI/source checksums and maintainer approval.' \
+  'Optional compatibility: llama-swap switching (not a standalone beta gate).' \
+  'Deeper #6/#8 research and PR #11 residual hardening are conditional post-beta work, not test waivers.' \
+  "Evidence: $out"

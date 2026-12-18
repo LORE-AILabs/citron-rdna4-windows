@@ -62,7 +62,7 @@ Open http://127.0.0.1:8083/ in a browser. Do not expose unauthenticated HTTP. Re
 
 Completion request bodies, including JSON metadata and tools, are limited to 128 MiB; larger bodies receive HTTP 413 and the connection closes. At most eight HTTP clients are admitted at once, with one active inference. See the [security policy](../SECURITY.md) for the trusted-local-client boundary.
 
-For llama-swap, see [deployment](../deployment/rx9070/README.md). For failures, see [troubleshooting](#troubleshooting). For draft and larger contexts, see [experimental tuning](EXPERIMENTS.md#experimental-tuning), not the ordinary profile.
+For optional llama-swap integration, see [deployment](../deployment/rx9070/README.md). For failures, see [troubleshooting](#troubleshooting). For draft and larger contexts, see [experimental tuning](EXPERIMENTS.md#experimental-tuning), not the ordinary profile.
 
 ## Tested model setup
 

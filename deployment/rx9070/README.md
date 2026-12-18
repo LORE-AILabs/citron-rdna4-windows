@@ -24,7 +24,7 @@ Use `--context 16384`, `32768` or `65536` (default). The candidate launcher vali
 
 ## llama-swap
 
-Use the supplied [configuration](llama-swap.yaml) with a compatible llama-swap version (historical smoke used v279). From repo root:
+llama-swap is an optional external integration, not required for standalone Citron or beta acceptance. Use the supplied [configuration](llama-swap.yaml) with a compatible llama-swap version (historical smoke used v279). From repo root:
 
 ```sh
 export CITRON_ROOT="$PWD"
@@ -46,4 +46,4 @@ curl -fsS http://127.0.0.1:8083/metrics
 
 Health is HTTP-only; graph_ready indicates allocation/binding, not a fit guarantee. No built-in authentication; bind loopback or protect via authenticated proxy. See [monitoring semantics](../../docs/GUIDE.md#http-monitoring-and-alias), [troubleshooting](../../docs/GUIDE.md#troubleshooting). DFlash2 and 128K intentionally absent from ordinary proxy config; see [experimental guide](../../docs/EXPERIMENTS.md#experimental-tuning).
 
-Ordinary launchers discard inherited experimental `CITRON_*` flags. The dedicated acceptance driver preserves only its documented inputs. See [release closure](../../docs/VALIDATION.md#final-release-closure) for live switching and source packaging.
+Ordinary launchers discard inherited experimental `CITRON_*` flags. The dedicated acceptance driver preserves only its documented inputs. See [release closure](../../docs/VALIDATION.md#final-release-closure) for optional live switching and mandatory standalone lifecycle/source packaging.

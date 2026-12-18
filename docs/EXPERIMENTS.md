@@ -4,7 +4,7 @@ Experimental configurations are explicitly opt-in, never the ordinary beta defau
 
 | Track | Disposition |
 |---|---|
-| EXP01–EXP07 | Post-beta research; #6/#8 numerical work conditionally deferred under [R2 priority](VALIDATION.md#r2-correctness-and-priority). #10 controlled recovery is validated; #19 GTT attribution and immutable-candidate R3 rerun remain mandatory, not experimental deferrals. |
+| EXP01–EXP07 | Post-beta research; #6/#8 numerical work and PR #11 residual HTTP hardening selected for [conditional post-beta deferral](VALIDATION.md#conditional-post-beta-deferrals). #10 controlled recovery is validated; #19 remains mandatory R3 work: review collected physical evidence and rerun only invalidated checks (see [STATE.md](STATE.md)). |
 | EX05 | Frozen reference; 103/103 strict physical cases; six inconclusive follow-ups, not complete qualification. [Evidence](evidence/2026-12-14-ex05-baseline.md). |
 | DFlash2 + PF08 | Fixed width8 candidate; 535.75 tok/s synthetic 4096-output at 99.17% acceptance; 318.16 tok/s matched agent fixture. Exact greedy parity in tested workloads. Single runs; repeatability, sampled equivalence, sustained HTTP, extended lifecycle/soak remain deferred. [Evidence](evidence/2026-12-14-dflash2-candidate.md). |
 | EX06 | Reported static 128K/256K near-capacity, native physical4096, rollback and matched greedy parity; 256K 148.86/415.31 ordinary/DFlash2 tok/s, reserve satisfied. Independent fully resident reference BLOCKED; not certified. Native8192/16384 and dynamic streaming deferred. [EX06-PR-CLOSURE](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/rx9070/EX06-PR-CLOSURE.md). |
@@ -124,7 +124,7 @@ and no release gate is waived. The following are explicitly deferred:
 
 | ID | Exploration | Disposition |
 |---|---|---|
-| EXP01 | Universal batch-invariant GPU kernels | #6, post-beta research unless material failure is established |
+| EXP01 | Universal batch-invariant GPU kernels | #6, conditional post-beta after required R2 disposition |
 | EXP02 | Shader-level numerical divergence research | #6/#8, post-beta after required R2 disposition; not a cache-lifecycle fix |
 | EXP03 | Recurrent-state precision redesign | Deferred; no identified failing operation yet |
 | EXP04 | New checkpoint storage architecture | Deferred; retain existing checkpoint ownership and budget |

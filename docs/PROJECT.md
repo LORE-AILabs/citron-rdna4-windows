@@ -5,10 +5,10 @@
 Focused independent 0.1.0-beta.1 stabilization of Citron for RX 9070 (gfx1201), 16 GiB, native Linux/Mesa RADV Vulkan. Prioritize correctness and memory safety, then measured performance. The beta is unpublished; [current state](STATE.md) is authoritative, and [validation](VALIDATION.md) defines the gates.
 
 - Ordinary Qwen4-35B-A3B GSQ-RCO IQ3_XXS with the exact validated PLE; [model setup](GUIDE.md#tested-model-setup) owns the hashes.
-- Single active inference and loopback OpenAI-compatible API. Supported candidate contexts/physical batches: 16K/32, 32K/4096, 64K/4096.
+- Single active inference and standalone loopback OpenAI-compatible API. Supported candidate contexts/physical batches: 16K/32, 32K/4096, 64K/4096. External llama-swap integration is optional, not a runtime dependency or beta gate.
 - DFlash2/PF08, static 128K/256K, loop adapter, LangFix runtime, native 16K batch and active KV streaming are outside the ordinary contract. Other GPUs/models, Windows/WSL and multi-tenant operation are not certified.
 - No automatic model downloads, no silent quality or context fallback, no guard relaxation. Preserve upstream MIT attribution and dependency pins.
-- Use the [beta priority policy](VALIDATION.md#r2-correctness-and-priority): prioritize material correctness and functional acceptance, not universal numerical equivalence. Conditional research deferrals do not waive release gates.
+- Use the [beta priority policy](VALIDATION.md#r2-correctness-and-priority): prioritize focused functional acceptance and reuse valid evidence, not repeated numerical research or universal equivalence. [Conditional post-beta deferrals](VALIDATION.md#conditional-post-beta-deferrals) for #6, #8 and remaining PR #11 hardening do not waive release gates or change trusted-local scope.
 - No performance floor for this beta unless separately approved; investigate >3% regression on secondary workloads and >5% on primary, using matched inputs and measured outputs.
 
 ## Architecture

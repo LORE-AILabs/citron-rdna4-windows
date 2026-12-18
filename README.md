@@ -15,9 +15,9 @@ A lightweight, native Vulkan inference engine for local AI agents and developer 
 - **Compact inference:** Qwen4-35B-A3B IQ3_XXS, packed GGUF weights, host staging and memory guards.
 - **Local agents:** OpenAI-compatible chat and raw completions, streaming, reasoning controls, tools and session/prefix caching.
 - **Fast opt-in decoding:** validated DFlash2 + PF08 performance and deployment candidate; 535.75 tok/s on a matched 4096-token synthetic generation, ~318–322 tok/s on the tested long agent fixture.
-- **Simple deployment:** native CLI, local HTTP API, optional browser UI and llama-swap profiles.
+- **Simple deployment:** native CLI and standalone local HTTP API; browser UI and external llama-swap profiles are optional.
 
-**0.1.0-beta.1 candidate — unpublished.** Reviewed source CI passed; controlled recovery, 32K/64K API validation and the enhanced 843-request 64K soak passed on the ordinary engine. Numerical reference investigation, final integration and publication gates remain open. See the [release status](docs/STATE.md).
+**0.1.0-beta.1 candidate — unpublished.** Reviewed source CI passed; controlled recovery, 32K/64K API validation and the enhanced 843-request 64K soak passed on the ordinary engine. Focused functional acceptance, review of collected R3 evidence, final standalone lifecycle/soak and publication gates remain open; deeper numerical research is conditionally deferred. See the [release status](docs/STATE.md).
 
 ## Performance on RX 9070
 
