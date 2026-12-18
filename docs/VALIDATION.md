@@ -343,7 +343,7 @@ Set CITRON_MODEL, CITRON_GPU, CITRON_DRM_CARD, CITRON_PROMPT_16K, CITRON_PROMPT_
 
     bash diagnostics/beta-acceptance.sh
 
-The driver verifies the exact model hashes, builds/tests, runs sequential matrix and strict emitted-count/VRAM checks, then exercises API/cache/SSE and a minimum 30-minute/50-request soak on 64K. Evidence stays under build/beta-evidence (ignored); review memory trend and actual cancellation metrics. Remaining manual checks: focused R2 evidence review, final functional smoke, any missing CPU isolation/actual-width coverage and #6/#8 disposition; #19 GTT attribution, guard/recovery and standalone shutdown/restart/resource-release evidence review (rerun if affected); PR #11 residual-risk disposition, clean install, exact-candidate CI, privacy, security and notice review. llama-swap is an optional compatibility diagnostic. Never tag merely because this script exits zero.
+The driver verifies the exact model hashes, builds/tests, runs sequential matrix and strict emitted-count/VRAM checks, then exercises API/cache/SSE and a minimum 30-minute/50-request soak on 64K. Evidence stays under build/beta-evidence (ignored); review memory trend and actual cancellation metrics. Remaining manual checks: focused R2 evidence review, final functional smoke, any missing CPU isolation/actual-width coverage and #6/#8 disposition; review of applicable R3 GTT attribution and guard/recovery evidence (rerun if invalidated), plus standalone shutdown/restart/resource-release evidence; PR #11 residual-risk disposition, clean install, exact-candidate CI, privacy, security and notice review. llama-swap is an optional compatibility diagnostic. Never tag merely because this script exits zero.
 
 ## Issue 10: same-process GPU recovery validation
 
@@ -411,9 +411,10 @@ not mark R3 or issue 10 fully closed solely on injected failure results.
 controlled cycles with same-process recovery and the guard intact. Issue #10 is
 closed as narrowed - the failure/recovery component is validated; GTT
 staging-vs-migration attribution and the immutable-candidate near-capacity/
-4096-output rerun remain open, tracked in
-[#19](https://github.com/tmasabari/citron-rdna4/issues/19). R3 stays Partial and
-is not closed on injected-failure results alone.
+4096-output rerun were tracked separately in
+[#19](https://github.com/tmasabari/citron-rdna4/issues/19). R3 was not closed on
+injected-failure results alone; see [STATE.md](STATE.md) for the subsequent
+physical evidence and disposition.
 
 ## Issue #19: ordinary memory attribution
 

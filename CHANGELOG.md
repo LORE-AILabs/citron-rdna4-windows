@@ -19,4 +19,4 @@
 
 - Harden ordinary acceptance evidence, add replayable soak validation and regression tests, explicit experimental benchmark opt-in, deterministic synthetic reference fixture, cache edit/rewind smoke checks, and pre-push privacy protection. No inference kernel or precision change; current physical gates remain open.
 
-- Add opt-in ordinary R3 memory-attribution evidence for #19. Reuse native allocation tracing and selected-client DRM sampling; physical memory review remains pending. No allocator, guard or inference-kernel changes.
+- Add opt-in ordinary R3 memory-attribution evidence for #19. Reuse native allocation tracing and selected-client DRM sampling; physical memory review accepted by the maintainer, closing #19 (see [STATE.md](docs/STATE.md)). No allocator, guard or inference-kernel changes.

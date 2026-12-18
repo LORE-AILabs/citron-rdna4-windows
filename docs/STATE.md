@@ -9,7 +9,7 @@
 | R0 identity | Partial: verify guard-clean final history and approved noreply identity, including the PR #13 identity-only repair. Prior unreachable objects/hosting metadata review remains open. |
 | R1 build | Reviewed-SHA portable/native CI passed historically; fresh candidate CI and clean-device install still required; native CI now provisions only the pinned LangFix v4 build checkpoint and verifies its hash; [#9](https://github.com/tmasabari/citron-rdna4/issues/9) is closed; final candidate CI remains required. |
 | R2 correctness | BLOCKED pending focused functional evidence review, final ordinary smoke, CPU-only isolation evidence (rerun only if missing or invalidated) and maintainer risk disposition. [#6](https://github.com/tmasabari/citron-rdna4/issues/6) and [#8](https://github.com/tmasabari/citron-rdna4/issues/8) are P2, conditionally deferrable, not proved harmless. See [R2 priority](VALIDATION.md#r2-correctness-and-priority). |
-| R3 physical fit | Partial: immutable-candidate matrix, attribution, sustained 4096-token and API-smoke evidence collected on 8d9471b (2026-12-18), with min active headroom 1.47–1.82 GiB and zero decode shifts; maintainer attribution review remains open ([#19](https://github.com/tmasabari/citron-rdna4/issues/19)). Controlled same-process GPU failure/recovery was validated earlier at 404ac28 (PR #18, 35/35 cycles, all five fault stages, guard intact). |
+| R3 physical fit | PASS (maintainer-confirmed): immutable-candidate matrix, attribution, sustained 4096-token and API-smoke evidence on 8d9471b (2026-12-18); min active headroom 1.47–1.82 GiB, zero decode shift hints; [#19 closed](https://github.com/tmasabari/citron-rdna4/issues/19). Controlled same-process GPU failure/recovery validated at 404ac28 (PR #18, 35/35 cycles, guard intact). Evidence reusable on 93ad981 under unchanged relevant source/configuration. Final R4 lifecycle/soak remains mandatory. |
 | R4 server | Partial: API smoke passed all three ordinary profiles on 8d9471b (see R3 evidence below) and previously on dbc4978; historical 64K short-prompt soaks and dedicated llama-swap switch passed. Final exclusive 30-min/50-request soak and standalone shutdown/restart/resource-release evidence remain required. Reuse applicable R3 matrix evidence; llama-swap compatibility is optional; PR #11 residual hardening is conditionally deferred under the trusted-local contract. Cache issues [#5](https://github.com/tmasabari/citron-rdna4/issues/5) and [#7](https://github.com/tmasabari/citron-rdna4/issues/7) are closed; reuse valid historical evidence only with unchanged relevant source/configuration. |
 | R5 supply chain | Partial: source-only package tooling and root notices, prior CI; exact candidate CI/checksum, security (including PR #11 residual-risk acceptance), hosting-side privacy and licensing review remain. |
 | R6 publication | BLOCKED until all gates close on the same candidate and maintainer explicitly approves. |
@@ -19,7 +19,7 @@
 - **#6 (medium/P2):** scalar/batch greedy differences on UTF-8 and JSON fixtures; layer-0 DeltaNet state divergence is consistent with rounding amplification. Longer production schedules also showed drift (PR #15). No material functional defect established.
 - **#8 (low-to-medium/P2):** CPU isolation fix merged in PR #12; local structured scheduler audit and ordinary verifier report reproduced positions 2, 14, 19 (20/23 historical top-1 matches). Sampled Q4_K arithmetic is explained; full numerical cause is not. The local report is not final-candidate evidence.
 - **PR #11 residual hardening (provisional P2 within trusted-local scope):** aggregate request-body budgeting and slow/long-client slot fairness selected for conditional post-beta deferral. Existing HTTP limits, error handling and mandatory R4/R5 review remain; no public or multi-tenant service support.
-- **Disposition:** #6/#8 deeper numerical work and PR #11 residual hardening are selected for conditional post-beta deferral under [VALIDATION.md](VALIDATION.md#conditional-post-beta-deferrals). Focused mandatory checks (reuse applicable historical functional/CPU-isolation/dispatch evidence, complete final ordinary smoke and missing checks) and explicit evidence-based maintainer acceptance remain pending. Full #6/#8 numerical reruns are optional unless required for a material defect or invalidated risk evidence. Keep #6/#8 open and PR #11 merged. No numerical, security or memory-guard waiver. #19 physical evidence is collected; the attribution review remains mandatory.
+- **Disposition:** #6/#8 deeper numerical work and PR #11 residual hardening are selected for conditional post-beta deferral under [VALIDATION.md](VALIDATION.md#conditional-post-beta-deferrals). Focused mandatory checks (reuse applicable historical functional/CPU-isolation/dispatch evidence, complete final ordinary smoke and missing checks) and explicit evidence-based maintainer acceptance remain pending. Full #6/#8 numerical reruns are optional unless required for a material defect or invalidated risk evidence. Keep #6/#8 open and PR #11 merged. No numerical, security or memory-guard waiver. #19 is closed after maintainer acceptance of the retained R3 evidence.
 
 ## Recent validated results and limits
 
@@ -67,12 +67,25 @@ local and out of git). Partial/superseded runs retained for provenance:
 196-token EOS) and `build/beta-evidence/20261218T144748Z-180708` (SIGTERM
 during near64); neither is final evidence.
 
-R4 30-minute/50-request soak: deferred to the final release candidate; this run
-is not R4 closure. R3 remains Partial pending maintainer review; #19 is not
-closed by this run. No guard or production allocator change.
+**Closure disposition (2026-12-18):** the maintainer confirmed review of the
+retained local attribution traces: observed GTT usage was attributable to
+expected host staging, with no unexplained migration, unbalanced allocations
+or persistent memory retention at the reviewed boundaries. This is maintainer
+attestation, not an independent remote trace inspection or a new GPU run.
+[Issue #19 closure record](https://github.com/tmasabari/citron-rdna4/issues/19#issuecomment-7845339269).
+R3 passes for the supported ordinary scope; the successful collection status
+`REVIEW_REQUIRED` remains unchanged and is not an automatic residency verdict.
+The evidence on 8d9471b carries forward to 93ad981 because intervening changes
+do not alter inference kernels, allocator or guard behavior. Revalidate
+affected evidence if relevant source, dependencies, configuration, model,
+fixtures, hardware or driver change.
+
+R4 30-minute/50-request soak: still required on the final candidate, together
+with standalone lifecycle/resource-release evidence. A later contradictory
+memory finding blocks release. No guard or production allocator change.
 
 ## Evidence and work tracking
 
 - [Full release ledger at the final PR #13 source tree](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/release/STATUS.md): exact fixtures, hashes, timings, source distinctions, unsuccessful runs, and limitations. Preserve the record; do not copy its chronological narrative into this file.
 - [Historical evidence index](evidence/README.md) and [benchmark comparison](../benchmark.md).
-- Open release-related issues: #6 and #8 (conditional post-beta numerical research), #19 (mandatory R3 attribution review); merged PR #11 residual hardening is also conditional post-beta work. All R0–R6 gates above still require final disposition. Do not close a gate solely through a documentation change.
+- Open release-related issues: #6 and #8 (conditional post-beta numerical research); merged PR #11 residual hardening is also conditional post-beta work. #19 is closed as completed; see the R3 evidence above. Remaining release gates require final disposition. Do not close a gate solely through a documentation change.

@@ -109,7 +109,7 @@ done
 printf '%s\n' \
   'Automated candidate checks passed; beta release gates are not yet closed.' \
   'Remaining: focused R2 evidence review/final smoke, missing isolation checks and #6/#8 disposition;' \
-  '#19 GTT attribution, guard/recovery and standalone shutdown/restart/resource-release evidence review;' \
+  'R3 attribution/guard/recovery evidence review for the tested candidate and standalone lifecycle/resource-release review;' \
   'PR #11 trusted-local residual-risk disposition, clean install, privacy/security/licenses,' \
   'exact-candidate CI/source checksums and maintainer approval.' \
   'Optional compatibility: llama-swap switching (not a standalone beta gate).' \
