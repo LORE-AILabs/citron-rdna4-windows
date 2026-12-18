@@ -96,9 +96,11 @@ and verified zero cached tokens, on a resident graph initially opened
 fresh for that profile. Exact emitted token IDs and length/EOG termination
 must match; an empty completion, missed restoration, incomplete trace,
 wrong cache count, or sampled headroom below reserve invalidates the run.
-Candidate-head byte hashes are separately compared as numerical evidence:
-equal tokens do not imply equal logits. A mismatch is recorded and returns
-nonzero; no parity threshold is relaxed.
+Parity is exact emitted token IDs plus length/EOG termination. Candidate-head
+byte hashes are separately compared as numerical evidence: equal tokens do not
+imply equal logits, and hash differences are recorded but do not by themselves
+fail a run. Any parity mismatch is recorded and returns nonzero; no parity
+threshold is relaxed.
 
 For rapid screening, use the explicit smoke mode on the same clean candidate:
 
@@ -134,6 +136,30 @@ matrix without relaxing acceptance; measure matched prefill/cache/decode
 throughput and memory before enabling any production replay policy.
 Until physical evidence exists, keep production reuse and its memory
 guards unchanged.
+
+### Verified results (2026-12-17, source fe7167a)
+
+Smoke run 20261217T201123-876937: 11/11 comparisons, 0 mismatches, one
+profile closed. Full run 20261217T201454-877431: 198/198 comparisons across
+the three profiles (16384/32, 32768/4096, 65536/4096) and both fixtures
+(prose, structured), 0 mismatches, three profile closures; both runs exited 0
+with status lines whose planned and completed counts match. Environment: clean
+committed source at fe7167a, pinned submodule checkouts, model SHA-256
+6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033 and
+419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4, Mesa 26.2.4
+RADV GFX1201 (Vulkan 1.4.354), 512 MiB guard sampled intact, 4096 MiB host
+budget, two sessions. No parity mismatch was observed, so no production fix,
+replay policy, or performance trade-off was introduced; production inference
+code, performance, and memory guards are unchanged. The documentation-only
+commits after fe7167a do not alter the verified code SHA. An intermediate
+partial run (20261217T200138-874990: 61 comparisons, 0 mismatches, incomplete)
+and an empty aborted run (20261217T195607-874265) are retained for provenance
+but are not final evidence. Scope and limitations: exact PromptCache engine
+parity with synthetic token IDs on this candidate only; not HTTP/SSE, not
+sustained generation, not independent reference-logit certification, and not
+R2/R4 closure (issues #5, #6, and #8 remain open). Re-run the full matrix if
+code, model, driver, profile, or guard configuration changes; smoke is
+screening only.
 
 ### 3. Required acceptance
 
