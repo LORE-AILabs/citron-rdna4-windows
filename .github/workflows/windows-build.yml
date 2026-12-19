@@ -119,6 +119,8 @@ jobs:
           # The portable prompt cache fixtures use Minitest 5's Object#stub.
           gem install --no-document webrick
           gem install --no-document minitest -v '~> 5.0'
+          export RUBYOPT="-r$PWD/.github/pin-minitest5.rb"
+          ruby -e "require 'minitest'; puts Minitest::VERSION"
           # Skip test/push_privacy_test.rb only here. The Windows port reported
           # a missing Git commit in this fixture. Full rake policy_test keeps it.
           echo '::notice::Skipping test/push_privacy_test.rb due to the reported Windows Git history failure.'
