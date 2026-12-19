@@ -1,3 +1,15 @@
+# citron-rdna4-windows
+
+An unofficial Windows port of [Citron-RDNA4](https://github.com/tmasabari/citron-rdna4), [tmasabari](https://github.com/tmasabari)'s RDNA4 adaptation of Kazuho Oku's [Citron](https://github.com/kazuho/citron). Upstream targets Linux with Mesa RADV. This fork builds the same engine under MSYS2 and runs it on AMD's Windows driver.
+
+I tested it on one machine: an RX 9070 XT 16 GB with AMD driver 26.11.2, also driving the display. At 32K context without speculation, prose decode was 175.1 tok/s and prefill over 21,603 tokens was 3,853 tok/s. Other cards and drivers aren't tested yet.
+
+Start with [WINDOWS.md](WINDOWS.md). It covers what you need, the install, the memory guard change, and the limits I found.
+
+---
+
+Everything below is the upstream README, unchanged. Its numbers come from Linux on a non-XT RX 9070, and its 574 tok/s headline is a synthetic test where the drafter was almost always right.
+
 <div align="center">
 
 # Citron-RDNA4
@@ -16,9 +28,6 @@ High-speed local AI inference engineered for AMD RDNA4 GPUs, powered by native V
 
 </div>
 
-> **This is a Windows fork.** Citron-RDNA4 upstream runs on Linux with Mesa RADV. This fork builds the same engine under MSYS2 and runs it on AMD's Windows driver, tested on an RX 9070 XT 16 GB. At 32K context without speculation I measured 175 tok/s decode and 3,853 tok/s prefill over 21,603 tokens. [WINDOWS.md](WINDOWS.md) covers the install, the numbers, and the limits. Everything below is upstream's README, unchanged.
-
----
 
 
 ## Maximum performance. Minimum hardware.

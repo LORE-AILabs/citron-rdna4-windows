@@ -31,8 +31,6 @@ The conditions, the harder question sets, and the full answers are in [docs/evid
 
 **The memory guard is 256 MiB here, not 512.** Upstream reserves 512 MiB on top of what the driver reports. On this display-driving card, with the desktop and a few GPU apps holding about 1.3 GB, 16K missed by 136 MiB at 512. An explicit 256 ran 16K and 32K. That's one machine's observation, not a guarantee: the reported budget moves, and a fixed reserve protects against future swings, which isn't the same thing as current usage. This fork's release policy allows an explicit 256 on Windows only, so every other ordinary check still runs and nothing passes `--experimental`. The default stays 512 everywhere.
 
-That setting is also why the launcher passes `--experimental`. Upstream's beta policy rejects a guard under 512. The context and batch stay on the ordinary profile. Only the guard differs.
-
 **64K and DFlash2 work, but I wouldn't run them daily.** Both need the reserve down near 16 MiB on a card that also drives the display. I ran eleven requests in each configuration without a device loss or a display reset. One quiet afternoon isn't a promise, though. A browser opening a video can still make allocation fail. The experimental launcher says this out loud before it starts.
 
 **Long reasoning can return an empty answer.** Citron passes the effort level to the template and doesn't cap reasoning tokens. On hard problems the model sometimes spends the whole output budget thinking. Give it a generous `max_tokens`, or turn reasoning off for work that doesn't need it.
