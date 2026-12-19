@@ -82,6 +82,25 @@ R3 matrix at 8d9471b (reused for the frozen release after production-source cont
 
 Selected observations, not matched speedups: Citron-RDNA4 prefill is the 22K EX05 probe and decode is the 4K-output synthetic probe; Strata is separately reported single-slot INT8 KV prefill and patched Q4_0 KV + MTP decode; upstream is RX 7900 XTX adaptive DFlash2 (English / Python). Model packing, PLE, KV quantization, sampling, prompt and output lengths differ. Strata leads observed prefill; no universal decode or cross-GPU speedup claim. See [comparison protocol](docs/VALIDATION.md#benchmark-comparison-methodology) and [pinned upstream benchmark](https://github.com/kazuho/citron/blob/1dae5ce55c21ef3165d47774005605222fc0f6f6/benchmark.md).
 
+## 7. P8K INT8 prefill — experimental, not enabled
+
+Measured on RX 9070 (gfx1201, RADV) with the validated Qwen4-35B-A3B
+GSQ-RCO IQ3_XXS model, 32K/4096 ordinary profile, greedy, seed 42, limit 16,
+one repeat per cell (warmups 0). These are screening measurements, not a
+release gate, and the INT8 path is disabled by default.
+
+| Path | Prefill tok/s | Decode tok/s | Note |
+|---|---|---|---|
+| FP16 WMMA (default) | 3818 / 3852 / 3854 | 120–160 | matched baseline cells |
+| INT8 DP4A (opt-in, disabled) | 2902 / 3162 / 3181 | 105–160 | 17–24% slower; divergent output |
+
+The INT8 shader uses DP4A because the pinned glslang cannot express int8xint8
+with int32 cooperative-matrix accumulation; device capability reporting
+(P8K-01A) does not imply compiler support. The 8,000 tok/s target was not met.
+The 16K/32 ordinary profile uses a different FFN kernel (`qwen4_segment_prompt`)
+and is not covered by this shader. See [STATE.md](STATE.md) P8K for the full
+record, blockers and the validation acknowledgement required to enable the path.
+
 ## Reproduce and inspect evidence
 
 - [Tested model setup](docs/GUIDE.md#tested-model-setup) · [Physical validation and reproduction](docs/VALIDATION.md#physical-validation-and-reproduction) · [Experimental launcher](docs/EXPERIMENTS.md#recommended-dflash2--pf08-candidate-parameters).

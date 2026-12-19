@@ -89,6 +89,69 @@ fixtures, hardware or driver change.
 
 Final R4 evidence: frozen candidate standalone shutdown/restart and 64K-configured 30-minute soak passed; exact post-exit memory baselines restored and no sampled VRAM/GTT growth. This is not certification of untested modes or real driver OOM/device loss.
 
+## P8K INT8 prefill — implementation and validation record (2026-12-19)
+
+Scope: native Vulkan INT8 routed expert FFN for the validated Qwen4-35B-A3B
+GSQ-RCO IQ3_XXS model on RX 9070 (gfx1201), target 8,000 cold prefill tok/s at
+8K–16K. FP8, INT4, mandatory requantization and DFlash2/decode changes are out
+of scope. FP16 remains the default and is unchanged.
+
+**Delivered in this patch**
+
+- `shaders/qwen4_routed_int8.comp` — routed gate/up FFN with signed INT8 codes,
+  `dotPacked4x8EXT` (V_DOT4) INT32 partials, per-32 weight/activation scale
+  products applied in FP32, IQ3_XXS/IQ3_S only, Q8 packed and FP32 outputs,
+  64 rows x 64 jobs per workgroup, uniform barriers, inactive-job guards.
+- Build/workspace registration (`ext/citron/shaders.mk`), policy
+  (`CITRON_RDNA4_PREFILL_MATH=int8|auto|fp16`, default fp16), and a segmented
+  routed-path selection in `lib/citron/qwen4.rb`.
+- Portable tests `test/prefill_int8_test.rb` (selection, format gating, explicit
+  validation acknowledgement) and the existing suites remain green.
+
+**Toolchain finding (blocks native INT8 WMMA)**
+
+The pinned glslang 16.1/16.2 cannot express INT8 x INT8 with an INT32
+cooperative-matrix accumulator: `coopMatStore` and element access for an `int`
+accumulator are rejected, and mixed int8/int32 `coopMatMulAdd` has no usable
+store/element-access overload. The device does report the signed INT8/INT32
+subgroup tuple (P8K-01A), so the limitation is the compiler, not the hardware.
+A compiler/toolchain with mixed-type cooperative-matrix support is required for
+the WMMA variant; the delivered DP4A path is the only GLSL-expressible native
+INT8 product.
+
+**Measured (32K/4096, p32k/p32k-repeat fixtures, greedy, seed 42, limit 16,
+warmups 0, one repeat per cell, RX 9070 / RADV 26.2.x)**
+
+| Path | Prefill tok/s | Decode tok/s | Output vs FP16 |
+|---|---|---|---|
+| FP16 WMMA (default) | 3818 / 3852 / 3854 | 120–160 | reference |
+| INT8 DP4A (opt-in, pre-fix and post-activation-sign-fix) | 2902 / 3162 / 3181 | 105–160 | divergent |
+
+INT8 DP4A is 17–24% slower than the FP16 baseline at this configuration: DP4A
+has roughly 4x lower per-MAC throughput than FP16 WMMA and the kernel retains
+per-K-block packed-weight reconstruction. The 8,000 tok/s target was not met;
+the best measured FP16 prefill remains ~3.85K tok/s at 32K/4096.
+
+**Coverage and status**
+
+- The INT8 shader is selected only for prefill batch >= 4096 (the 32K/4096 and
+  64K/4096 profiles). The 16K/32 ordinary profile uses `qwen4_segment_prompt`
+  and is not covered; extending INT8 there is a separate kernel.
+- The DP4A build produced divergent outputs on the validated model and is
+  therefore **not enabled for production**; `int8_routed_shader` requires an
+  explicit validation acknowledgement and returns nil without it. FP16 default
+  behavior is unchanged.
+- Not validated: end-to-end 8K–16K INT8 throughput, decode/DFlash2 regression
+  under INT8, 128K/256K behavior, memory attribution. No performance or quality
+  gate is claimed for the INT8 path.
+
+**Blockers to a validated 8,000 tok/s result:** (1) a GLSL/SPIR-V toolchain that
+can express int8xint8 with int32 accumulation for native INT8 WMMA; (2) a DP4A
+kernel with a prepared INT8 weight layout (P8K-13) and reduced per-block
+reconstruction if DP4A is retained; (3) INT8 coverage of the batch-32
+segmented FFN used by 8K–16K profiles; (4) resolution of the observed output
+divergence before any production selection.
+
 ## Evidence and work tracking
 
 - [Full release ledger at the final PR #13 source tree](https://github.com/tmasabari/citron-rdna4/blob/83dea1ba76c84471843b6fde40f2bdd94b96dd19/docs/release/STATUS.md): exact fixtures, hashes, timings, source distinctions, unsuccessful runs, and limitations. Preserve the record; do not copy its chronological narrative into this file.

@@ -168,7 +168,7 @@ module Citron
     end
 
     def variant_loader(shader)
-      return :add_wave32_variant if %w[qwen4_backbone_wmma qwen4_backbone_wmma64 qwen4_backbone_wmma_direct qwen4_routed_wmma qwen4_routed_wmma_k32 qwen4_routed_wmma_direct qwen4_routed_wmma_stream qwen4_routed_wmma_direct_stream tile_matvec qwen4_ffn_verify_input qwen4_ffn_reuse_gate qwen4_ffn_verify_down qwen4_ffn_gate qwen4_ffn_down qwen4_ffn_gate_grouped qwen4_ffn_down_grouped qwen4_ffn_gate_rows4 qwen4_ffn_gate_expert_major qwen4_ffn_gate_stream qwen4_expert_fused qwen4_expert_serial qwen4_expert_gate qwen4_expert_down qwen4_expert_down_packed qwen4_control_gate qwen4_control_down].include?(shader)
+      return :add_wave32_variant if %w[qwen4_backbone_wmma qwen4_backbone_wmma64 qwen4_backbone_wmma_direct qwen4_routed_wmma qwen4_routed_wmma_k32 qwen4_routed_wmma_direct qwen4_routed_wmma_stream qwen4_routed_wmma_direct_stream qwen4_routed_int8 tile_matvec qwen4_ffn_verify_input qwen4_ffn_reuse_gate qwen4_ffn_verify_down qwen4_ffn_gate qwen4_ffn_down qwen4_ffn_gate_grouped qwen4_ffn_down_grouped qwen4_ffn_gate_rows4 qwen4_ffn_gate_expert_major qwen4_ffn_gate_stream qwen4_expert_fused qwen4_expert_serial qwen4_expert_gate qwen4_expert_down qwen4_expert_down_packed qwen4_control_gate qwen4_control_down].include?(shader)
       super
     end
 
@@ -702,7 +702,7 @@ module Citron
           args[15] = @expert_order
           if @matrix_expert_formats.include?(first & 255) && (second.zero? || @routed_quant.key?(args[2]))
             args[6] = @routed_quant.fetch(args[2]) unless second.zero?
-            shader = @prefill_wmma.fetch(:routed)
+            shader = PrefillPolicy.int8_routed_shader(first,second) || @prefill_wmma.fetch(:routed)
             projection = prompt_kernel(shader,[first,second])
             @prompt_dispatches << [projection,encode_dispatch(args),args[9]/64,segments]
             return

@@ -99,6 +99,34 @@ module Citron
        routed:"qwen4_routed_wmma#{routed_suffix}"}.freeze
     end
 
+    # Native INT8 routed FFN (P8K). Explicit opt-in only: the pinned GLSL
+    # toolchain cannot express int8xint8 with an int32 cooperative-matrix
+    # accumulator, so this path uses DP4A (dotPacked4x8EXT) and supports the
+    # grid formats with a single per-32 scale (IQ3_XXS/IQ3_S). 'auto' stays on
+    # FP16 until performance and quality gates are recorded.
+    INT8_ROUTED_FORMATS = [18, 21].freeze # G_IQ3XXS, G_IQ3S
+
+    def self.prefill_math(env = ENV)
+      value = env.fetch('CITRON_RDNA4_PREFILL_MATH','fp16').to_s
+      unless %w[fp16 int8 auto].include?(value)
+        raise ArgumentError, 'CITRON_RDNA4_PREFILL_MATH must be fp16, int8 or auto'
+      end
+      value
+    end
+
+    def self.int8_routed_shader(first_format, second_format, env = ENV)
+      # Disabled by default: the DP4A build produced divergent output on the
+      # validated 32K/4096 configuration and does not cover the 16K/32 profile
+      # (qwen4_segment_prompt). See docs/STATE.md P8K section. The selection
+      # requires an explicit validation acknowledgement before use.
+      return nil unless env['CITRON_RDNA4_PREFILL_INT8_VALIDATED'] == '1'
+      return nil unless prefill_math(env) == 'int8'
+      fmt=(first_format & 255)-32
+      return nil unless INT8_ROUTED_FORMATS.include?(fmt)
+      return nil if second_format!=0 && !INT8_ROUTED_FORMATS.include?((second_format & 255)-32)
+      'qwen4_routed_int8'
+    end
+
     def self.kernel_choice(key, choices, default, env = ENV)
       value = env.fetch(key,default)
       raise ArgumentError, "#{key} must be one of #{choices.join(', ')}" unless choices.include?(value)
