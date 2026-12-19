@@ -132,6 +132,19 @@ citran previously ran compute), NOT int8-specific and NOT the toolchain. Int8 GP
 correctness is therefore NOT verified and NOT shown broken. See
 docs/evidence/p8k-int8-wmma-gpu-validation.md.
 
+**PR #23 progress (2026-12-19, continued)**
+- Step 2 (production -O): PASS with `glslc -O --target-env=vulkan1.3` (the `-O`-without-target-env
+  failure is a target-env/SPIR-V-version issue — optimizer emits SPV_KHR_vulkan_memory_model
+  needing 1.3 — NOT an int-accumulator limitation).
+- Step 5 (original defect): FALSE PREMISE / misattribution, disproven. coopMatStore, element
+  access, AND coopMatLoad-into-int-accumulator all compile+validate with --target-env=vulkan1.3.
+  The routed shader's rejection claim is false; the DP4A path was a false-premise workaround.
+- Step 1: preserved diagnostic probe in diagnostics/int8-wmma-probe/ (shader + spv + disasm +
+  variants). Step 6: core SCAFFOLD diagnostics/p8k-int8-wmma-prefill.comp (static-compiles+
+  validates; NOT a complete validated production kernel). Steps 7-10 (full production kernel with
+  packed IQ3/scaling/geometry/staging/optimizations, GPU correctness/performance) are
+  pending/blocked by the environment pipeline-creation crash (steps 3/4).
+
 **Measured (32K/4096, p32k/p32k-repeat fixtures, greedy, seed 42, limit 16,
 warmups 0, one repeat per cell, RX 9070 / RADV 26.2.x)**
 
