@@ -16,6 +16,11 @@ High-speed local AI inference engineered for AMD RDNA4 GPUs, powered by native V
 
 </div>
 
+> **This is a Windows fork.** Citron-RDNA4 upstream runs on Linux with Mesa RADV. This fork builds the same engine under MSYS2 and runs it on AMD's Windows driver, tested on an RX 9070 XT 16 GB. At 32K context without speculation I measured 175 tok/s decode and 3,853 tok/s prefill over 21,603 tokens. [WINDOWS.md](WINDOWS.md) covers the install, the numbers, and the limits. Everything below is upstream's README, unchanged.
+
+---
+
+
 ## Maximum performance. Minimum hardware.
 
 | | |

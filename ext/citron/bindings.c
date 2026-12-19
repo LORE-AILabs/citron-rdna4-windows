@@ -102,6 +102,9 @@ static VALUE buffer_write(VALUE self, VALUE offset, VALUE length, VALUE input) {
     return input;
 }
 
+#ifdef _WIN32
+__declspec(dllexport)
+#endif
 void Init_citron_native(void) {
     VALUE citron = rb_define_module("Citron");
     buffer_class = rb_define_class_under(citron, "Buffer", rb_cObject);

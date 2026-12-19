@@ -40,9 +40,14 @@ module Citron
         raise ArgumentError, "#{key} requires --experimental" if env.key?(key)
       end
       raise ArgumentError, 'Beta requires CITRON_HOST_STAGING=1' if env.key?('CITRON_HOST_STAGING') && env['CITRON_HOST_STAGING'] != '1'
+      # Windows fork: the WDDM budget already accounts for other processes,
+      # and on a display-driving 16 GiB card a 512 MiB reserve refused 16K
+      # by 136 MiB. Allow an explicit 256 there. Every other ordinary check
+      # above still applies, and the default stays 512 on every platform.
+      guard_floor = RUBY_PLATFORM =~ /mingw|mswin/ ? 256 : 512
       %w[CITRON_VRAM_GUARD_MIB CITRON_VRAM_RESERVE_MIB].each do |key|
         value = env.fetch(key,'512')
-        raise ArgumentError, "#{key} must be an integer >=512 for beta" unless /\A[0-9]+\z/.match?(value) && value.to_i >= 512
+        raise ArgumentError, "#{key} must be an integer >=#{guard_floor} for beta" unless /\A[0-9]+\z/.match?(value) && value.to_i >= guard_floor
       end
       env['CITRON_HOST_STAGING'] ||= '1'
       env['CITRON_VRAM_GUARD_MIB'] ||= '512'

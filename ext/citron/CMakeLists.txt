@@ -22,6 +22,17 @@ target_include_directories(citron_native PRIVATE "${root}/src" "${llama_src}/ggm
 target_link_libraries(citron_native PRIVATE llama ggml Vulkan::Vulkan OpenMP::OpenMP_C)
 set_target_properties(citron_native PROPERTIES PREFIX "" SUFFIX ".${RUBY_DLEXT}"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+if(WIN32)
+    # A Windows DLL cannot leave Ruby symbols undefined the way an ELF
+    # extension can; link the running Ruby's import library explicitly.
+    execute_process(COMMAND ruby -rrbconfig -e "print RbConfig::CONFIG['libdir']"
+        OUTPUT_VARIABLE RUBY_LIBDIR)
+    execute_process(COMMAND ruby -rrbconfig -e "print RbConfig::CONFIG['LIBRUBYARG_SHARED']"
+        OUTPUT_VARIABLE RUBY_LIBARG)
+    string(REGEX REPLACE "^-l" "" RUBY_LIBNAME "${RUBY_LIBARG}")
+    find_library(RUBY_IMPORT_LIB NAMES "${RUBY_LIBNAME}" PATHS "${RUBY_LIBDIR}" NO_DEFAULT_PATH REQUIRED)
+    target_link_libraries(citron_native PRIVATE "${RUBY_IMPORT_LIB}")
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(citron_native PRIVATE "LINKER:--exclude-libs,ALL")
 endif()

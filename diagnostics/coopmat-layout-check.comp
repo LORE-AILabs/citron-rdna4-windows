@@ -1,0 +1,64 @@
+#version 460
+#extension GL_KHR_cooperative_matrix : require
+#extension GL_KHR_memory_scope_semantics : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int8 : require
+#extension GL_EXT_control_flow_attributes : require
+layout(local_size_x=32) in;
+layout(binding=0,std430) buffer Arena {uint w[];};
+layout(constant_id=4) const uint rdna4_fragments=0;
+uint fragment_row(uint lane, uint element){ return rdna4_fragments!=0 ? element+(lane/16)*8 : 2*element+lane/16; }
+uint fragment_inner(uint lane, uint element){ return rdna4_fragments!=0 ? element+(lane/16)*8 : element; }
+#define MAT(T,U) coopmat<T,gl_ScopeSubgroup,16,16,U>
+shared uint atile[128], btile[128], aitile[64], bitile[64];
+shared float fout[256];
+shared int iout[256];
+void main(){
+ uint lane=gl_SubgroupInvocationID, col=lane%16;
+ for(uint i=lane;i<128;i+=32){atile[i]=w[i]; btile[i]=w[128+i];}
+ for(uint i=lane;i<64;i+=32){aitile[i]=w[256+i]; bitile[i]=w[320+i];}
+ barrier();
+ // fp16 standard load
+ MAT(float16_t,gl_MatrixUseA) a; MAT(float16_t,gl_MatrixUseB) b;
+ coopMatLoad(a,atile,0,8,gl_CooperativeMatrixLayoutRowMajor);
+ coopMatLoad(b,btile,0,8,gl_CooperativeMatrixLayoutColumnMajor);
+ MAT(float,gl_MatrixUseAccumulator) acc=MAT(float,gl_MatrixUseAccumulator)(0.0);
+ acc=coopMatMulAdd(a,b,acc);
+ // raw dumps
+ for(uint e=0;e<a.length();e++) w[4096+lane*16+e]=floatBitsToUint(float(a[e]));
+ for(uint e=0;e<b.length();e++) w[4608+lane*16+e]=floatBitsToUint(float(b[e]));
+ for(uint e=0;e<acc.length();e++) w[5120+lane*16+e]=floatBitsToUint(acc[e]);
+ w[5632+lane]=a.length(); w[5664+lane]=acc.length(); w[5696+lane]=gl_SubgroupSize;
+ // 0: std store
+ coopMatStore(acc,fout,0,16,gl_CooperativeMatrixLayoutRowMajor); barrier();
+ for(uint i=lane;i<256;i+=32) w[1024+i]=floatBitsToUint(fout[i]); barrier();
+ // 2: std load, manual store
+ for(uint e=0;e<8;e++) w[1536+fragment_row(lane,e)*16+col]=floatBitsToUint(acc[e]);
+ // manual load exactly like scores_matrix/dense direct
+ MAT(float16_t,gl_MatrixUseA) ma; MAT(float16_t,gl_MatrixUseB) mb;
+ [[unroll]] for(uint i=0;i<ma.length()/2;i++){
+   f16vec2 p=unpackFloat2x16(atile[col*8+fragment_inner(lane,2*i)/2]); ma[2*i]=p.x; ma[2*i+1]=p.y;
+   f16vec2 q=unpackFloat2x16(btile[col*8+fragment_inner(lane,2*i)/2]); mb[2*i]=q.x; mb[2*i+1]=q.y;
+ }
+ MAT(float,gl_MatrixUseAccumulator) macc=MAT(float,gl_MatrixUseAccumulator)(0.0);
+ macc=coopMatMulAdd(ma,mb,macc);
+ // 1: manual/manual
+ for(uint e=0;e<8;e++) w[1280+fragment_row(lane,e)*16+col]=floatBitsToUint(macc[e]);
+ // 3: manual load, std store
+ coopMatStore(macc,fout,0,16,gl_CooperativeMatrixLayoutRowMajor); barrier();
+ for(uint i=lane;i<256;i+=32) w[1792+i]=floatBitsToUint(fout[i]); barrier();
+ // int8 standard load (product iq4 pattern)
+ MAT(int8_t,gl_MatrixUseA) ia; MAT(int8_t,gl_MatrixUseB) ib;
+ coopMatLoad(ia,aitile,0,4,gl_CooperativeMatrixLayoutRowMajor);
+ coopMatLoad(ib,bitile,0,4,gl_CooperativeMatrixLayoutColumnMajor);
+ MAT(int,gl_MatrixUseAccumulator) iacc=MAT(int,gl_MatrixUseAccumulator)(0);
+ iacc=coopMatMulAdd(ia,ib,iacc);
+ for(uint e=0;e<ia.length();e++) w[6144+lane*16+e]=uint(int(ia[e]));
+ for(uint e=0;e<ib.length();e++) w[6656+lane*16+e]=uint(int(ib[e]));
+ for(uint e=0;e<iacc.length();e++) w[7168+lane*16+e]=uint(iacc[e]);
+ w[7680+lane]=ia.length(); w[7712+lane]=iacc.length();
+ coopMatStore(iacc,iout,0,16,gl_CooperativeMatrixLayoutRowMajor); barrier();
+ for(uint i=lane;i<256;i+=32) w[2048+i]=uint(iout[i]);
+ for(uint e=0;e<8;e++) w[2304+fragment_row(lane,e)*16+col]=uint(iacc[e]);
+}

@@ -1,8 +1,15 @@
 #include <stdint.h>
 #include <omp.h>
 #include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <io.h>
+#include <stdlib.h>
+#else
 #include <sys/mman.h>
 #include <unistd.h>
+#endif
 #include "weights.h"
 
 // Store 32 blocks of 32 weights as sixteen planes of packed FP16 pairs.
@@ -19,11 +26,39 @@ void citron_bf16_planes(const ggml_bf16_t *src, ggml_fp16_t *dest, size_t count)
 }
 
 // File-backed embedding rows share the OS page cache with the model loader.
+#ifdef _WIN32
+// Windows has no mmap; keep the mapping handle alongside the view so the
+// caller may close its own file right after mapping, as the Ruby loader does.
+typedef struct Mapping { void *base; HANDLE mapping; struct Mapping *next; } Mapping;
+static Mapping *mappings;
+void *citron_map_weights(int fd, size_t bytes) {
+    HANDLE file = (HANDLE)_get_osfhandle(fd);
+    if (file == INVALID_HANDLE_VALUE) return NULL;
+    HANDLE mapping = CreateFileMappingW(file, NULL, PAGE_READONLY, (DWORD)(bytes >> 32), (DWORD)bytes, NULL);
+    if (!mapping) return NULL;
+    void *base = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, bytes);
+    if (!base) { CloseHandle(mapping); return NULL; }
+    Mapping *m = malloc(sizeof(*m));
+    if (!m) { UnmapViewOfFile(base); CloseHandle(mapping); return NULL; }
+    m->base = base; m->mapping = mapping; m->next = mappings; mappings = m;
+    return base;
+}
+void citron_unmap_weights(void *base, size_t bytes) {
+    (void)bytes;
+    for (Mapping **link = &mappings; *link; link = &(*link)->next) {
+        if ((*link)->base != base) continue;
+        Mapping *m = *link; *link = m->next;
+        UnmapViewOfFile(m->base); CloseHandle(m->mapping); free(m);
+        return;
+    }
+}
+#else
 void *citron_map_weights(int fd, size_t bytes) {
     void *base = mmap(NULL, bytes, PROT_READ, MAP_PRIVATE, fd, 0);
     return base == MAP_FAILED ? NULL : base;
 }
 void citron_unmap_weights(void *base, size_t bytes) { munmap(base, bytes); }
+#endif
 
 int citron_gather_rows(const uint8_t *table, int type, int cols, uint32_t rows,
                    const uint32_t *ids, int count, int copies, float *out, int prefetch) {
@@ -33,12 +68,25 @@ int citron_gather_rows(const uint8_t *table, int type, int cols, uint32_t rows,
     for (int i = 0; i < count; ++i) if (ids[i] >= rows) return -1;
     if (prefetch && count > 1) {
         // Let independent file reads overlap before consuming a speculative block.
+#ifdef _WIN32
+        // Performance hint only; the rows below read the same without it.
+        WIN32_MEMORY_RANGE_ENTRY *ranges = malloc(count * sizeof(*ranges));
+        if (ranges) {
+            for (int i = 0; i < count; ++i) {
+                ranges[i].VirtualAddress = (void *)(table + ids[i] * stride);
+                ranges[i].NumberOfBytes = stride;
+            }
+            PrefetchVirtualMemory(GetCurrentProcess(), count, ranges, 0);
+            free(ranges);
+        }
+#else
         size_t page_size = (size_t)getpagesize();
         for (int i = 0; i < count; ++i) {
             uintptr_t row = (uintptr_t)(table + ids[i] * stride);
             uintptr_t page = row - row % page_size;
             madvise((void *)page, row - page + stride, MADV_WILLNEED);
         }
+#endif
     }
     int threads = omp_get_max_threads();
     if (threads > 8) threads = 8;
