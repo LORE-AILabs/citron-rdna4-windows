@@ -108,16 +108,29 @@ of scope. FP16 remains the default and is unchanged.
 - Portable tests `test/prefill_int8_test.rb` (selection, format gating, explicit
   validation acknowledgement) and the existing suites remain green.
 
-**Toolchain finding (blocks native INT8 WMMA)**
+**Toolchain finding (REVISED 2026-12-19 — the compiler blocker was refuted)**
 
-The pinned glslang 16.1/16.2 cannot express INT8 x INT8 with an INT32
-cooperative-matrix accumulator: `coopMatStore` and element access for an `int`
-accumulator are rejected, and mixed int8/int32 `coopMatMulAdd` has no usable
-store/element-access overload. The device does report the signed INT8/INT32
-subgroup tuple (P8K-01A), so the limitation is the compiler, not the hardware.
-A compiler/toolchain with mixed-type cooperative-matrix support is required for
-the WMMA variant; the delivered DP4A path is the only GLSL-expressible native
-INT8 product.
+The claim that pinned glslang 16.1/16.2 cannot express INT8 x INT8 with an INT32
+cooperative-matrix accumulator is REFUTED (see docs/evidence/p8k-int8-toolchain-verification.md).
+The repo's own production shader shaders/qwen4_iq4_matrix_prompt.comp (int8 coop-mat,
+int32 accumulator, element access) compiles with pinned glslc and passes spirv-val;
+its SPIR-V emits CooperativeMatrixKHR + coopmat<int8_t>/coopmat<int> +
+OpCooperativeMatrixMulAddKHR. The GLSL spec defines int8/int32 coopMatLoad/coopMatStore
+overloads and glslang PR #4022 coopMatMulAdd checks accept the valid production pattern.
+The only glslang gap (coopMatLoad directly into an int accumulator) is non-blocking —
+production initializes accumulators with (0) and never loads into one. There is NO
+compiler/toolchain blocker for native INT8 WMMA; the DP4A path was a workaround for a
+false premise.
+
+GPU execution status: the correctness harness
+(diagnostics/p8k-int8-wmma-correctness.{c,sh,comp}; shaders compile + spirv-val PASS)
+could NOT run — creating a compute pipeline crashes RADV in fresh processes even for a
+minimal trivial non-coop-mat shader (no coop-mat, empty layout, no queues, all queue
+families, direct and proc-addr symbols). This is an environment/loader issue (missing
+vkGetPhysicalDeviceQueueProperties; the capability probe without pipelines works;
+citran previously ran compute), NOT int8-specific and NOT the toolchain. Int8 GPU
+correctness is therefore NOT verified and NOT shown broken. See
+docs/evidence/p8k-int8-wmma-gpu-validation.md.
 
 **Measured (32K/4096, p32k/p32k-repeat fixtures, greedy, seed 42, limit 16,
 warmups 0, one repeat per cell, RX 9070 / RADV 26.2.x)**
