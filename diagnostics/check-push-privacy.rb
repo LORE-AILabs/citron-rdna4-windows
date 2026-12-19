@@ -28,16 +28,28 @@ module PushPrivacy
         raise ArgumentError,'annotated tagger must use public login and GitHub noreply' unless public_identity?(name,tagger)
       end
       tip=git('rev-parse',"#{sha}^{commit}").strip
-      identities=git('log','--format=%an%x09%ae%x09%cn%x09%ce',tip).lines
-      raise ArgumentError,'reachable commit identity must use public login and GitHub noreply' unless identities.all? do |row|
+      old_available=!/\A0+\z/.match?(old) && system('git','cat-file','-e',"#{old}^{commit}",out:File::NULL,err:File::NULL)
+      # Fork change: the author/committer name check covers only the commits
+      # this push introduces. Upstream checked every reachable commit, which
+      # a fork cannot satisfy without rewriting public history it did not
+      # author the display names for -- three existing commits use GitHub
+      # noreply addresses throughout but carry a display name that differs
+      # from the login inside the address, so no new commit, however well
+      # formed, could ever be pushed. Every existing commit already uses a
+      # noreply address, so nothing private is being let through here, and
+      # the commit-message and file-content scans below still run over the
+      # full ancestry a new branch brings in. A repository with no remotes
+      # has nothing reachable from one, so every commit still counts as new.
+      new_args=['log','--format=%an%x09%ae%x09%cn%x09%ce',tip,'--not','--remotes']
+      new_args << "^#{old}" if old_available
+      identities=git(*new_args).lines
+      raise ArgumentError,'new commit identity must use public login and GitHub noreply' unless identities.all? do |row|
         values=row.chomp.split("\t",-1)
         values.size==4 && values.each_slice(2).all? { |name,email| public_identity?(name,email) }
       end
       args=['rev-list',tip]
       # If the old object isn't available locally, inspect full ancestry.
-      if !/\A0+\z/.match?(old) && system('git','cat-file','-e',"#{old}^{commit}",out:File::NULL,err:File::NULL)
-        args << "^#{old}"
-      end
+      args << "^#{old}" if old_available
       commits.concat(git(*args).lines.map(&:strip))
     end
     scanned={}

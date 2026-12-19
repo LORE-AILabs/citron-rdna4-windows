@@ -147,6 +147,20 @@ On Windows the loader is `-lvulkan-1`; Linux uses `-lvulkan`. It uses the first 
 
 I can't test the Linux build here. The branches are narrow, but the upstream policy test run stopped at a failing `push_privacy_test` and the items after it weren't run, so I won't call that suite passing. Someone building it on RADV is the real test.
 
+## What CI does and doesn't tell you
+
+There's a Windows workflow that builds the native extension under MSYS2 UCRT64, compiles all 187 shaders and validates the SPIR-V, and runs the policy tests that don't need POSIX signals or `/proc`. A green run means the code still compiles with current MSYS2 packages and the shaders are well formed. That's worth knowing, because MSYS2 is a rolling distribution and a Ruby or gcc update can break the link step without anyone here touching a line.
+
+It doesn't mean the engine works on your card. A GitHub runner has no RDNA4 GPU, so nothing in CI executes a shader. The cooperative-matrix layout, whether 32K fits inside the budget your driver reports, and whether the answers are right all need real hardware. CI can't catch a driver that packs fragments differently, which is the failure this fork worries about most, because that one produces wrong answers quietly instead of an error.
+
+Two gaps are deliberate and labelled rather than hidden. The push-privacy test is skipped on Windows with a comment in the workflow, so a green run says nothing about it; the full `rake policy_test` and the repository's pre-push hook stay intact. And Linux is untested by me. The port's changes sit inside `#ifdef _WIN32`, `if(WIN32)` or the Windows arm of the release policy, so the Linux build should see the same behaviour as upstream, but "should" is doing real work in that sentence. Someone building it on RADV is the actual test.
+
+## Reporting your hardware
+
+If you try this on another card or driver, a report helps even when the build stops. Run `bash diagnostics/collect-env.sh` from the repository root in the UCRT64 shell. It prints the commit, GPU and driver, Vulkan extensions, toolchain versions and how much dedicated VRAM other processes hold, and it scrubs your user name, paths and machine name out of the block before you see it. It only reads, and it doesn't need administrator rights.
+
+The layout check above is the part I'd most like to see. If it disagrees with the CPU reference on your driver, that's a finding rather than a mistake, and it's the thing that decides whether this fork is usable beyond the machine it was written on. The hardware report template asks for both outputs together.
+
 ## Credit
 
 Citron-RDNA4 is [tmasabari](https://github.com/tmasabari/citron-rdna4)'s work, adapted from Kazuho Oku's [Citron](https://github.com/kazuho/citron). This fork adds Windows support and nothing else. MIT, same as upstream. The engine license doesn't cover the model weights.

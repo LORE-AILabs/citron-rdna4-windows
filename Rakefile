@@ -73,13 +73,32 @@ task reference: :submodule do
   sh(*cxx, 'diagnostics/bench-matvec.cpp', '-o', 'build/bench-matvec', *libs, '-lggml-vulkan', '-lggml-base')
 end
 
-desc 'Run portable policy tests without building the native extension'
-task policy_test: :gpu_selection do
-  %w[test/tuning_test.rb test/parameter_layout_test.rb test/sparse_kv_test.rb test/memory_plan_test.rb test/benchmark_matrix_test.rb test/dflash_verification_test.rb test/prefill_policy_test.rb test/prefill_next_test.rb test/inference_diagnostics_test.rb test/committed_prefill_test.rb test/monitoring_test.rb test/release_policy_test.rb test/ordinary_continuation_test.rb test/public_tree_test.rb test/soak_validation_test.rb test/benchmark_cli_test.rb test/push_privacy_test.rb test/ordinary_batch_audit_test.rb test/ordinary_launcher_test.rb test/dflash_candidate_test.rb test/prefill_history_test.rb].each { |file| ruby file }
+desc 'Run cross-platform policy tests without building the native extension'
+task policy_portable: :gpu_selection do
+  %w[
+    test/tuning_test.rb test/parameter_layout_test.rb test/sparse_kv_test.rb
+    test/memory_plan_test.rb test/benchmark_matrix_test.rb test/dflash_verification_test.rb
+    test/prefill_policy_test.rb test/prefill_next_test.rb test/inference_diagnostics_test.rb
+    test/committed_prefill_test.rb test/monitoring_test.rb test/release_policy_test.rb
+    test/ordinary_continuation_test.rb test/public_tree_test.rb test/soak_validation_test.rb
+    test/benchmark_cli_test.rb test/ordinary_batch_audit_test.rb
+  ].each { |file| ruby file }
   ruby '-r./test/support/prompt_cache_portable', 'test/prompt_cache_test.rb'
-  ruby 'test/prefix_cache_parity_test.rb'
   ruby 'test/long_context_prefill_test.rb'
   ruby 'test/iq3_soa_test.rb'
+end
+
+desc 'Run policy fixtures that use executable scripts, POSIX signals or /proc'
+task :policy_linux do
+  ruby 'test/ordinary_launcher_test.rb'
+  ruby 'test/dflash_candidate_test.rb'
+  ruby 'test/prefill_history_test.rb'
+  ruby 'test/prefix_cache_parity_test.rb'
+end
+
+desc 'Run the full policy suite without building the native extension'
+task policy_test: [:policy_portable, :policy_linux] do
+  ruby 'test/push_privacy_test.rb'
 end
 
 desc 'Run the Ruby and GPU selection tests'

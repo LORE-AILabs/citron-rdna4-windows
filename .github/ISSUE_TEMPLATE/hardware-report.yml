@@ -1,0 +1,100 @@
+name: Hardware report
+description: You built or ran this on a card or driver that isn't the one in WINDOWS.md
+title: "[hardware] "
+labels: ["hardware-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for this. The fork was measured on exactly one machine, so a
+        report from a second card is worth more than another benchmark from
+        the first one — including a report that says it didn't build.
+
+        Nothing here asks for your name, your paths or your model files. The
+        diagnostics script scrubs those out before it prints anything, but
+        please read its output once before you paste it.
+
+  - type: dropdown
+    id: how-far
+    attributes:
+      label: How far did you get?
+      options:
+        - The build stopped
+        - It built, but the layout check disagreed with the CPU reference
+        - It built and the layout check passed, but the engine wouldn't start
+        - The engine started, but allocation failed or the guard refused
+        - It ran and produced answers
+        - It ran, but the answers look wrong
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: |
+        Run this from the repository root in the MSYS2 UCRT64 shell and
+        paste the whole block. It only reads, and it doesn't need
+        administrator rights.
+      placeholder: |
+        bash diagnostics/collect-env.sh
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: layout-check
+    attributes:
+      label: Cooperative-matrix layout check
+      description: |
+        This is the one that matters most. Citron's shaders hand-pack
+        cooperative-matrix fragments using the register layout RADV exposes,
+        and that layout is the driver's choice. If your driver packs them
+        differently, the engine gives wrong answers without any error, so a
+        failing check is a real finding rather than a mistake on your part.
+        WINDOWS.md has the three commands. Paste the full output and the
+        exit status, or say you haven't run it yet.
+      render: shell
+    validations:
+      required: true
+
+  - type: input
+    id: configuration
+    attributes:
+      label: Context, batch and guard reserve
+      description: |
+        For example "32K, physical batch 4096, reserve 256 MiB, ordinary
+        launcher". Say whether the card also drives your display, because
+        that changes the memory picture more than anything else here.
+      placeholder: 32K / 4096 / 256 MiB, card drives the display
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: |
+        The command you ran and the error or the output you got. If
+        allocation failed, include the engine's startup lines about the
+        budget and the reserve — the budget moves with display load, so
+        what it saw at that moment beats any number taken afterwards.
+        Trim paths and prompts you don't want public.
+      render: shell
+
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Numbers, if you got that far
+      description: |
+        Optional. Decode and prefill rates are only comparable when the
+        conditions travel with them, so please include context, whether
+        speculation was on, temperature, reasoning effort, output tokens,
+        prompt cache on or off, and how many runs you took the median of.
+        A single run is fine as long as it says so.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I checked the model files against the hashes in WINDOWS.md, or I didn't get that far
+        - label: I read the pasted output and it doesn't contain paths, prompts or keys I mind sharing

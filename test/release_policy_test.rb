@@ -41,11 +41,14 @@ class ReleasePolicyTest < Minitest::Test
     assert_equal 4096,config(host:'::1')
   end
   def test_guard_fails_closed
-    %w[0 -1 nope 511].each do |value|
-      assert_raises(ArgumentError) { config(env:{'CITRON_VRAM_GUARD_MIB'=>value}) }
+    minimum = RUBY_PLATFORM.match?(/mingw|mswin/) ? 256 : 512
+    %w[CITRON_VRAM_GUARD_MIB CITRON_VRAM_RESERVE_MIB].each do |key|
+      ['0', '-1', 'nope', (minimum - 1).to_s].each do |value|
+        assert_raises(ArgumentError) { config(env:{key=>value}) }
+      end
+      assert_equal 4096,config(env:{key=>minimum.to_s})
     end
     assert_raises(ArgumentError) { config(env:{'CITRON_HOST_STAGING'=>'0'}) }
-    assert_raises(ArgumentError) { config(env:{'CITRON_VRAM_RESERVE_MIB'=>'0'}) }
     assert_equal 4096,config(env:{'CITRON_VRAM_GUARD_MIB'=>'768'})
   end
   def test_cli_rejects_before_loading_native
