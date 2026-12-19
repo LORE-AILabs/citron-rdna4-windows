@@ -14,6 +14,13 @@ and element-accumulator SPIR-V. All compile+validate.
 ## Step 2 — Production optimization flags: PASS (with `--target-env=vulkan1.3`)
 - `glslc -O --target-env=vulkan1.3 int8-wmma.comp` → compiles, `spirv-val` OK, all coop-mat ops
   (2 Load, 1 MulAdd, 1 Store, 3 Type).
+- **User's exact diagnostic (no -O, `--target-env=vulkan1.3`) re-run and confirmed**: both
+  shaderc/glslc 16.1 and glslangValidator 16.2 COMPILE OK, both `spirv-val` OK, producing
+  IDENTICAL coop-mat SPIR-V: `OpTypeCooperativeMatrixKHR` int8/UseA, int8/UseB, int32/Accumulator;
+  `OpCooperativeMatrixLoadKHR` x2; `OpCooperativeMatrixMulAddKHR` with ALL FOUR signed flags
+  (`MatrixASignedComponentsKHR|MatrixBSignedComponentsKHR|MatrixCSignedComponentsKHR|
+  MatrixResultSignedComponentsKHR`); `OpCooperativeMatrixStoreKHR`. Signed `OpTypeInt 8 1` and
+  `OpTypeInt 32 1` confirmed. So the minimal native INT8 WMMA compiles+validates on both compilers.
 - NOTE: `glslc -O` WITHOUT `--target-env=vulkan1.3` FAILS with
   `SPV_KHR_vulkan_memory_model extension requires SPIR-V version 1.3 or later` — the optimizer
   emits the Vulkan memory-model extension but the default target SPIR-V version is too low.
