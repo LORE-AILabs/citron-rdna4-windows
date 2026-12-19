@@ -126,11 +126,12 @@ Add `--ui` through `CITRON_UI=1` if you built the chat UI.
 
 ## What the port changes
 
-Three files, about sixty lines. Everything sits inside `#ifdef _WIN32` or `if(WIN32)`, so the Linux build sees the same code as before.
+Four files in the engine, 68 lines. The code changes sit inside `#ifdef _WIN32` or `if(WIN32)`, and the release policy change applies on Windows only, so the Linux build sees the same behaviour as before.
 
 - `src/weights.c` maps the embedding file with `CreateFileMapping` and `MapViewOfFile`, since Windows has no `mmap`. The mapping handle stays alive next to the view, because the Ruby loader closes its own file right after mapping. `PrefetchVirtualMemory` replaces `madvise`; it's a hint, and the rows read the same without it.
 - `ext/citron/CMakeLists.txt` links Ruby's import library. An ELF extension can leave Ruby symbols undefined. A Windows DLL can't.
 - `ext/citron/bindings.c` exports `Init_citron_native`.
+- The release policy allows an explicit 256 MiB memory guard on Windows, as described above. Every other ordinary check still runs, and the default stays 512 MiB.
 
 The part I expected to break didn't. Upstream's shader comments say the cooperative-matrix register layout follows RADV and isn't portable to arbitrary drivers. I checked it before building anything else: known asymmetric inputs, wave32 forced, all 256 elements compared against a CPU reference, for both the standard path and the hand-packed one, in fp16 and int8. AMD's Windows driver agreed every time. If a future driver changes that layout, the engine will produce wrong answers quietly, so it's worth rechecking after a major driver update.
 
